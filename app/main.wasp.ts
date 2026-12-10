@@ -27,8 +27,9 @@ export default app({
   },
   emailSender: {
     // "Dummy" só imprime o e-mail no terminal. Para produção: `CAZA_PRODUCAO=1 wasp build`
-    // (envia pelo Resend; o servidor então exige RESEND_API_KEY).
-    provider: process.env.CAZA_PRODUCAO === "1" ? "Resend" : "Dummy",
+    // (envia pelo Resend; o servidor então exige RESEND_API_KEY). A instalação local
+    // (`CAZA_LOCAL=1`, pasta instalar/) entrega numa caixa de mensagens do próprio computador.
+    provider: process.env.CAZA_PRODUCAO === "1" ? "Resend" : process.env.CAZA_LOCAL === "1" ? "SMTP" : "Dummy",
     defaultFrom: { name: "CazaTech Studio", email: "nao-responda@caza-tech.com" },
   },
   spec: [

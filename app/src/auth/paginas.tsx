@@ -5,6 +5,8 @@ import { Link, routes } from "wasp/client/router";
 
 // Mude junto com `GOOGLE_ATIVO` em auth.wasp.ts.
 const GOOGLE_ATIVO = false;
+// Na instalação local as mensagens não saem para a internet: ficam nesta caixa, no próprio computador.
+const CAIXA_LOCAL: string | undefined = import.meta.env.REACT_APP_CAIXA_LOCAL;
 
 function Cartao({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -94,7 +96,12 @@ export function SignupPage() {
       {feito ? (
         <p className="mt-4">Enviamos um e-mail de confirmação. Abra o link para poder entrar.</p>
       ) : (
-        <form onSubmit={(e) => enviar(e, async (d) => { await signup({ email: d.email, password: d.password }); setFeito(true); }, "Não foi possível criar a conta. A senha precisa de 8 caracteres e um número.")}>
+        <form onSubmit={(e) => enviar(e, async (d) => {
+          const acesso = { email: d.email, password: d.password };
+          await signup(acesso);
+          // Sem confirmação obrigatória, já entra; com ela, o login falha e vem o aviso do e-mail.
+          await login(acesso).catch(() => setFeito(true));
+        }, "Não foi possível criar a conta. A senha precisa de 8 caracteres e um número.")}>
           <Campo rotulo="E-mail" name="email" type="email" autoComplete="email" maxLength={200} />
           <Campo rotulo="Senha (8 caracteres ou mais, com número)" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={200} />
           <p className="text-erro mt-3 text-sm" role="alert">{aviso}</p>
@@ -135,6 +142,7 @@ export function RequestPasswordResetPage() {
         <p className="mt-3 text-sm" role="status">{aviso}</p>
         <button className="btn btn-primaria mt-3 w-full" disabled={enviando}>Enviar link</button>
       </form>
+      {CAIXA_LOCAL && aviso && <a href={CAIXA_LOCAL} target="_blank" rel="noreferrer" className="btn btn-secundaria mt-3 w-full">Abrir a caixa de mensagens deste computador</a>}
       <p className="mt-4 text-center text-sm"><Link to={routes.LoginRoute.to} className="underline">Voltar</Link></p>
     </Cartao>
   );
