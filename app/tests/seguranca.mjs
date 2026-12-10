@@ -146,6 +146,12 @@ await teste("camadas: só tipos, cores, fontes e tamanhos previstos", async () =
   const camada = { id: crypto.randomUUID(), tipo: "texto", x: 10, y: 10, w: 500, h: 100, giro: 0, opacidade: 100, sombra: 0, atras: false, texto: "oi", fonte: "moderna", tamanho: 64, peso: 700, cor: "#000000", alinhar: "left" };
   const criar = (slideExtra) => op("criar-carrossel", { ...base, slides: [{ ...slide, ...slideExtra }] }, a.sessao);
   assert.equal((await criar({ camadas: [camada] })).status, 200);
+  const comEstilo = { corFundo: "#f2ede3", fonteTexto: "classica", pesoTitulo: 500, italico: true, marcaTexto: true, botao: "bloco", moldura: { cor: "marca", largura: 8, recuo: 32 } };
+  assert.equal((await criar(comEstilo)).status, 200);
+  for (const ruim of [{ corFundo: "red; background:url(x)" }, { botao: "<script>" }, { moldura: { cor: "marca", largura: 9999, recuo: 0 } }]) {
+    assert.equal((await criar(ruim)).status, 400, JSON.stringify(ruim));
+  }
+  assert.equal((await criar({ camadas: [{ ...camada, borda: { cor: "url(x)", largura: 4 } }] })).status, 400);
   const peca = { id: camada.id, tipo: "elemento", x: 0, y: 0, w: 400, h: 400, giro: 0, opacidade: 100, sombra: 0, atras: false, elemento: "rocket", acabamento: "clay", tingir: true };
   assert.equal((await criar({ camadas: [peca] })).status, 200);
   for (const ruim of [{ elemento: "../../.env.server" }, { elemento: "https://mal.test/x" }, { acabamento: "../x" }, { src: "https://mal.test/x.png" }]) {

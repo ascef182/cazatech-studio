@@ -14,6 +14,9 @@ export const FONTES = {
   editorial: "Playfair Display",
   impacto: "Bebas Neue",
   manuscrita: "Caveat",
+  pesada: "Archivo Black",
+  classica: "Cormorant Garamond",
+  marcador: "Permanent Marker",
 } as const;
 export const NOMES_DE_FONTE: Record<keyof typeof FONTES, string> = {
   moderna: "Moderna",
@@ -23,6 +26,9 @@ export const NOMES_DE_FONTE: Record<keyof typeof FONTES, string> = {
   editorial: "Editorial",
   impacto: "Impacto",
   manuscrita: "Manuscrita",
+  pesada: "Pesada",
+  classica: "Clássica",
+  marcador: "Pincel atômico",
 };
 export const MAXIMO_DE_CAMADAS = 12;
 export const MAXIMO_DE_IMAGENS = 24;
@@ -53,9 +59,21 @@ export type Slide = {
   gigante?: { texto: string; contorno: boolean };
   granulado?: boolean;
   cabecalho?: { mostrar: boolean; texto: string };
+  // Cor própria do fundo; sem ela, o fundo segue a marca.
+  corFundo?: string;
+  fonteTexto?: Fonte;
+  pesoTitulo?: 300 | 500 | 700;
+  italico?: boolean;
+  // Palavras entre *asteriscos* ganham uma tarja em vez de só mudar de cor.
+  marcaTexto?: boolean;
+  botao?: (typeof BOTOES)[number];
+  moldura?: { cor: string; largura: number; recuo: number };
 };
 
-export const FORMAS = ["retangulo", "elipse", "brilho", "anel", "esfera"] as const;
+export const BOTOES = ["pilula", "bloco", "linha"] as const;
+export const MASCARAS = ["arco", "circulo"] as const;
+
+export const FORMAS = ["retangulo", "elipse", "brilho", "anel", "esfera", "arco", "fita", "rasgado", "seta", "rabisco"] as const;
 
 export type Fonte = keyof typeof FONTES;
 type Base = {
@@ -68,6 +86,11 @@ type Base = {
   opacidade: number;
   sombra: number;
   atras: boolean;
+  borda?: { cor: string; largura: number };
+  // Sombra chapada, sem esfumar.
+  sombraDura?: boolean;
+  // Contorno branco em volta do recorte, como um adesivo.
+  adesivo?: boolean;
 };
 export type CamadaDeTexto = Base & {
   tipo: "texto";
@@ -80,7 +103,7 @@ export type CamadaDeTexto = Base & {
   // Fundo em pílula atrás do texto; "marca" acompanha a cor da marca.
   caixa?: string;
 };
-export type CamadaDeFoto = Base & { tipo: "foto"; imagem: string; raio: number; brilho?: number };
+export type CamadaDeFoto = Base & { tipo: "foto"; imagem: string; raio: number; brilho?: number; mascara?: (typeof MASCARAS)[number] };
 export type CamadaDeForma = Base & { tipo: "forma"; forma: (typeof FORMAS)[number]; cor: string; raio: number };
 // `tingir` pinta o acabamento branco com a cor da marca.
 export type CamadaDeElemento = Base & { tipo: "elemento"; elemento: Elemento; acabamento: Acabamento; tingir?: boolean; brilho?: number };

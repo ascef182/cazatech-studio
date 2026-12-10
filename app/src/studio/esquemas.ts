@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { ACABAMENTOS, ELEMENTOS, type Acabamento, type Elemento } from "./elementos";
-import { FONTES, FORMAS, FUNDOS, LAYOUTS, MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_CAMADAS } from "./opcoes";
+import { BOTOES, FONTES, FORMAS, FUNDOS, LAYOUTS, MASCARAS, MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_CAMADAS } from "./opcoes";
 
 const texto = (max: number) => z.string().trim().max(max);
 export const id = z.string().uuid();
@@ -34,15 +34,18 @@ const base = {
   x: entre(-1080, 2160),
   y: entre(-1920, 3840),
   w: entre(10, 2160),
-  h: entre(10, 3840),
+  h: entre(2, 3840),
   giro: entre(-180, 180),
   opacidade: entre(0, 100),
   sombra: entre(0, 100),
   atras: z.boolean(),
+  borda: z.strictObject({ cor: corOuMarca, largura: entre(1, 40) }).optional(),
+  sombraDura: z.boolean().optional(),
+  adesivo: z.boolean().optional(),
 };
 const camadaSchema = z.discriminatedUnion("tipo", [
   z.strictObject({ ...base, tipo: z.literal("texto"), texto: texto(280), fonte, tamanho: entre(12, 320), peso: z.union([z.literal(300), z.literal(500), z.literal(700)]), cor: corOuMarca, alinhar: z.enum(["left", "center", "right"]), caixa: corOuMarca.optional() }),
-  z.strictObject({ ...base, tipo: z.literal("foto"), imagem: id, raio: entre(0, 1080), brilho: entre(0, 100).optional() }),
+  z.strictObject({ ...base, tipo: z.literal("foto"), imagem: id, raio: entre(0, 1080), brilho: entre(0, 100).optional(), mascara: z.enum(MASCARAS).optional() }),
   z.strictObject({ ...base, tipo: z.literal("forma"), forma: z.enum(FORMAS), cor: corOuMarca, raio: entre(0, 1080) }),
   z.strictObject({ ...base, tipo: z.literal("elemento"), elemento: z.enum(Object.keys(ELEMENTOS) as [Elemento]), acabamento: z.enum(Object.keys(ACABAMENTOS) as [Acabamento]), tingir: z.boolean().optional(), brilho: entre(0, 100).optional() }),
 ]);
@@ -66,6 +69,13 @@ const slideSchema = z.strictObject({
   gigante: z.strictObject({ texto: texto(30), contorno: z.boolean() }).optional(),
   granulado: z.boolean().optional(),
   cabecalho: z.strictObject({ mostrar: z.boolean(), texto: texto(60) }).optional(),
+  corFundo: cor.optional(),
+  fonteTexto: fonte.optional(),
+  pesoTitulo: z.union([z.literal(300), z.literal(500), z.literal(700)]).optional(),
+  italico: z.boolean().optional(),
+  marcaTexto: z.boolean().optional(),
+  botao: z.enum(BOTOES).optional(),
+  moldura: z.strictObject({ cor: corOuMarca, largura: entre(1, 40), recuo: entre(0, 80) }).optional(),
 });
 
 const campos = {
