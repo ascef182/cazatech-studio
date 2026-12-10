@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { ACABAMENTOS, ELEMENTOS, type Acabamento, type Elemento } from "./elementos";
-import { BOTOES, FONTES, FORMAS, FUNDOS, LAYOUTS, MASCARAS, MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_CAMADAS } from "./opcoes";
+import { FOTOS_DE_EXEMPLO } from "./fotos";
+import { BOTOES, FILTROS, FONTES, FORMAS, FUNDOS, LAYOUTS, MASCARAS, MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_CAMADAS } from "./opcoes";
 
 const texto = (max: number) => z.string().trim().max(max);
 export const id = z.string().uuid();
@@ -29,6 +30,8 @@ const cor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const corOuMarca = z.union([cor, z.literal("marca")]);
 const fonte = z.enum(Object.keys(FONTES) as [keyof typeof FONTES]);
 const entre = (min: number, max: number) => z.number().min(min).max(max);
+// Uma foto enviada pela própria pessoa ou uma das que vêm com o app.
+const imagemDoSlide = z.union([id, z.enum(FOTOS_DE_EXEMPLO)]);
 const base = {
   id,
   x: entre(-1080, 2160),
@@ -45,7 +48,7 @@ const base = {
 };
 const camadaSchema = z.discriminatedUnion("tipo", [
   z.strictObject({ ...base, tipo: z.literal("texto"), texto: texto(280), fonte, tamanho: entre(12, 320), peso: z.union([z.literal(300), z.literal(500), z.literal(700)]), cor: corOuMarca, alinhar: z.enum(["left", "center", "right"]), caixa: corOuMarca.optional() }),
-  z.strictObject({ ...base, tipo: z.literal("foto"), imagem: id, raio: entre(0, 1080), brilho: entre(0, 100).optional(), mascara: z.enum(MASCARAS).optional() }),
+  z.strictObject({ ...base, tipo: z.literal("foto"), imagem: imagemDoSlide, raio: entre(0, 1080), brilho: entre(0, 100).optional(), mascara: z.enum(MASCARAS).optional(), recorte: z.boolean().optional(), filtro: z.enum(FILTROS).optional(), zoom: entre(100, 300).optional(), foco: z.strictObject({ x: entre(0, 100), y: entre(0, 100) }).optional() }),
   z.strictObject({ ...base, tipo: z.literal("forma"), forma: z.enum(FORMAS), cor: corOuMarca, raio: entre(0, 1080) }),
   z.strictObject({ ...base, tipo: z.literal("elemento"), elemento: z.enum(Object.keys(ELEMENTOS) as [Elemento]), acabamento: z.enum(Object.keys(ACABAMENTOS) as [Acabamento]), tingir: z.boolean().optional(), brilho: entre(0, 100).optional() }),
 ]);
@@ -58,7 +61,7 @@ const slideSchema = z.strictObject({
   // Só nomes de uma lista: o navegador nunca manda endereço de imagem nem CSS.
   fundo: z.enum(FUNDOS).default("liso"),
   layout: z.enum(LAYOUTS).default("base"),
-  imagem: id.optional(),
+  imagem: imagemDoSlide.optional(),
   veu: entre(0, 90).optional(),
   sombraTexto: z.boolean().optional(),
   fonteTitulo: fonte.optional(),

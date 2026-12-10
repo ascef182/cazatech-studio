@@ -1,4 +1,5 @@
 // Desenha um slide em canvas: a prévia e o arquivo baixado saem do mesmo código.
+import { fotoPronta } from "./fotos";
 import { pecaPronta } from "./elementos";
 import { FONTES, FORMATOS, VERSAO_ABERTA, type Camada, type CamadaDeTexto, type DadosDaMarca, type Formato, type Imagens, type Slide } from "./opcoes";
 
@@ -278,6 +279,23 @@ function colar(peca: HTMLCanvasElement, folga: number) {
   return saida;
 }
 
+// Preto e branco com contraste, pixel a pixel: o `filter` do canvas não existe no Safari.
+function filtrar(tela: HTMLCanvasElement, comGrao: boolean) {
+  const ctx = tela.getContext("2d")!;
+  const dados = ctx.getImageData(0, 0, tela.width, tela.height);
+  const px = dados.data;
+  let semente = 7;
+  for (let i = 0; i < px.length; i += 4) {
+    let tom = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114 - 128) * 1.18 + 128;
+    if (comGrao) {
+      semente = (semente * 16807) % 2147483647;
+      tom += (semente % 71) - 35;
+    }
+    px[i] = px[i + 1] = px[i + 2] = tom;
+  }
+  ctx.putImageData(dados, 0, 0);
+}
+
 function desenharCamada(ctx: CanvasRenderingContext2D, c: Camada, escala: number, cor: string, imagens?: Imagens) {
   const h = c.tipo === "texto" ? alturaDoTexto(c, ctx) : c.h;
   ctx.save();
@@ -333,7 +351,7 @@ function desenharCamada(ctx: CanvasRenderingContext2D, c: Camada, escala: number
     desenharForma(ctx, c.forma, c.w, h, c.raio, tom(c.cor));
     if (c.forma !== "seta" && c.forma !== "rabisco") contornar();
   } else {
-    const img = c.tipo === "foto" ? imagens?.get(c.imagem) : pecaPronta(c.elemento, c.acabamento);
+    const img = c.tipo === "foto" ? (imagens?.get(c.imagem) ?? fotoPronta(c.imagem)) : pecaPronta(c.elemento, c.acabamento);
     if (img) {
       // Recorta num canvas à parte: assim a sombra e o brilho seguem o contorno do recorte.
       const peca = document.createElement("canvas");
@@ -352,8 +370,13 @@ function desenharCamada(ctx: CanvasRenderingContext2D, c: Camada, escala: number
         moldar(px, 0, 0);
         px.clip();
       }
-      const k = Math.max(c.w / img.width, h / img.height);
-      const pintar = () => px.drawImage(img, (img.width - c.w / k) / 2, (img.height - h / k) / 2, c.w / k, h / k, 0, 0, c.w, h);
+      // Recorte apoia embaixo e aparece inteiro; foto comum preenche a moldura. Zoom e foco enquadram.
+      const solta = c.tipo === "foto" && c.recorte;
+      const k = (solta ? Math.min : Math.max)(c.w / img.width, h / img.height) * ((c.tipo === "foto" ? (c.zoom ?? 100) : 100) / 100);
+      const foco = c.tipo === "foto" && c.foco ? c.foco : { x: 50, y: solta ? 100 : 50 };
+      const largo = img.width * k;
+      const alto = img.height * k;
+      const pintar = () => px.drawImage(img, (c.w - largo) * (foco.x / 100), (h - alto) * (foco.y / 100), largo, alto);
       pintar();
       if (c.tipo === "elemento" && c.tingir) {
         // Multiplica a cor sobre a peça branca (mantém a sombra), devolve a luz e recorta o contorno.
@@ -370,6 +393,7 @@ function desenharCamada(ctx: CanvasRenderingContext2D, c: Camada, escala: number
         pintar();
       }
       px.restore();
+      if (c.tipo === "foto" && c.filtro) filtrar(peca, c.filtro === "granulado");
       const folga = c.adesivo ? 14 : 0;
       const final = folga ? colar(peca, folga * escala) : peca;
       const por = () => ctx.drawImage(final, x - folga, y - folga, c.w + folga * 2, h + folga * 2);
@@ -407,7 +431,7 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
   const escalaDaTela = largura / LARGURA;
 
   const cor = /^#[0-9a-f]{6}$/i.test(marca.color) ? marca.color : "#F472B6";
-  const foto = slide.fundo === "imagem" ? imagens?.get(slide.imagem ?? "") : undefined;
+  const foto = slide.fundo === "imagem" ? (imagens?.get(slide.imagem ?? "") ?? fotoPronta(slide.imagem ?? "")) : undefined;
   const veu = slide.veu ?? (foto ? 55 : 0);
   const cheio = slide.fundo === "cor";
   const noite = slide.fundo === "noite";

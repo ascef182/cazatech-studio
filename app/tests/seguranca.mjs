@@ -157,6 +157,11 @@ await teste("camadas: só tipos, cores, fontes e tamanhos previstos", async () =
   for (const ruim of [{ elemento: "../../.env.server" }, { elemento: "https://mal.test/x" }, { acabamento: "../x" }, { src: "https://mal.test/x.png" }]) {
     assert.equal((await criar({ camadas: [{ ...peca, ...ruim }] })).status, 400, JSON.stringify(ruim));
   }
+  const moldura = { id: camada.id, tipo: "foto", x: 0, y: 0, w: 400, h: 400, giro: 0, opacidade: 100, sombra: 0, atras: false, raio: 0, imagem: "exemplo:fones-recorte", recorte: true, filtro: "pb", zoom: 120, foco: { x: 50, y: 100 } };
+  assert.equal((await criar({ camadas: [moldura] })).status, 200);
+  for (const ruim of [{ imagem: "exemplo:../../.env.server" }, { imagem: "https://mal.test/x.png" }, { imagem: "data:image/svg+xml,<svg/>" }, { filtro: "url(x)" }, { zoom: 99999 }, { foco: { x: 50, y: 50, z: 1 } }]) {
+    assert.equal((await criar({ camadas: [{ ...moldura, ...ruim }] })).status, 400, JSON.stringify(ruim));
+  }
   const ruins = [
     { camadas: [{ ...camada, tipo: "html" }] },
     { camadas: [{ ...camada, cor: "url(https://mal.test)" }] },

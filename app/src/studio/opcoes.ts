@@ -31,7 +31,7 @@ export const NOMES_DE_FONTE: Record<keyof typeof FONTES, string> = {
   marcador: "Pincel atômico",
 };
 export const MAXIMO_DE_CAMADAS = 12;
-export const MAXIMO_DE_IMAGENS = 24;
+export const MAXIMO_DE_IMAGENS = 60;
 export const MAXIMO_DE_BYTES_DA_IMAGEM = 900_000;
 export const FORMATOS = {
   retrato: { nome: "4:5", altura: 1350, topo: 90, base: 90 },
@@ -103,7 +103,19 @@ export type CamadaDeTexto = Base & {
   // Fundo em pílula atrás do texto; "marca" acompanha a cor da marca.
   caixa?: string;
 };
-export type CamadaDeFoto = Base & { tipo: "foto"; imagem: string; raio: number; brilho?: number; mascara?: (typeof MASCARAS)[number] };
+export const FILTROS = ["pb", "granulado"] as const;
+// `recorte`: a moldura espera uma foto sem fundo, apoiada embaixo. `foco` e `zoom` enquadram a foto.
+export type CamadaDeFoto = Base & {
+  tipo: "foto";
+  imagem: string;
+  raio: number;
+  brilho?: number;
+  mascara?: (typeof MASCARAS)[number];
+  recorte?: boolean;
+  filtro?: (typeof FILTROS)[number];
+  zoom?: number;
+  foco?: { x: number; y: number };
+};
 export type CamadaDeForma = Base & { tipo: "forma"; forma: (typeof FORMAS)[number]; cor: string; raio: number };
 // `tingir` pinta o acabamento branco com a cor da marca.
 export type CamadaDeElemento = Base & { tipo: "elemento"; elemento: Elemento; acabamento: Acabamento; tingir?: boolean; brilho?: number };

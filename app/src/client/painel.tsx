@@ -1,10 +1,11 @@
 // Abas do editor: conteúdo, estilo e camadas livres.
-import { ArrowDown, ArrowUp, Box, Circle, ImagePlus, Square, Trash2, Type } from "lucide-react";
+import { ArrowDown, ArrowUp, Box, Circle, ImagePlus, Square, Trash2, Type, UserRound } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { apagarImagem } from "wasp/client/operations";
 import { ELEMENTOS, type Acabamento, type Elemento } from "../studio/elementos";
+import { fotoPronta } from "../studio/fotos";
 import { type ImagemSalva } from "../studio/operations";
-import { BOTOES, FONTES, FORMAS, FUNDOS, LAYOUTS, MAXIMO_DE_CAMADAS, NOMES_DE_FONTE, type Camada, type DadosDaMarca, type Fonte, type Slide } from "../studio/opcoes";
+import { BOTOES, FONTES, FORMAS, FUNDOS, LAYOUTS, MAXIMO_DE_CAMADAS, NOMES_DE_FONTE, type Camada, type DadosDaMarca, type Fonte, type Imagens, type Slide } from "../studio/opcoes";
 import { Galeria } from "./galeria";
 import { enviarImagem } from "./imagens";
 import { Chave, Deslizante } from "./ui";
@@ -41,6 +42,26 @@ const Cor = ({ rotulo, valor, aoMudar }: { rotulo: string; valor: string; aoMuda
 );
 
 type Enviada = Awaited<ReturnType<typeof enviarImagem>>;
+
+function Arquivo({ rotulo, aoEscolher, desligado, children }: { rotulo: string; aoEscolher: (arquivo: File) => void; desligado?: boolean; children?: ReactNode }) {
+  return (
+    <label className={`btn btn-secundaria focus-within:outline-foco focus-within:outline-2 ${desligado ? "pointer-events-none opacity-50" : "cursor-pointer"}`}>
+      {children}
+      {rotulo}
+      <input
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="sr-only"
+        disabled={desligado}
+        onChange={(e) => {
+          const arquivo = e.target.files?.[0];
+          e.target.value = "";
+          if (arquivo) aoEscolher(arquivo);
+        }}
+      />
+    </label>
+  );
+}
 
 function Enviar({ rotulo, kind, aoEnviar, aoErrar, children }: { rotulo: string; kind: "fundo" | "foto"; aoEnviar: (imagem: Enviada) => void; aoErrar: (m: string) => void; children?: ReactNode }) {
   return (
@@ -142,7 +163,9 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos, 
 
 const NOMES_DE_CAMADA = { texto: "Texto", foto: "Foto", forma: "Forma", elemento: "Elemento 3D" };
 
-export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar, aoErrar }: { slide: Slide; marca: DadosDaMarca; fotos: ImagemSalva[]; selecionada: string | null; selecionar: (id: string | null) => void; mudar: Mudar; aoErrar: (m: string) => void }) {
+type ReceberFoto = (arquivo: Blob | HTMLImageElement, alvo: string | null, cortar?: boolean) => void;
+
+export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar, aoErrar, receberFoto, imagens }: { slide: Slide; marca: DadosDaMarca; fotos: ImagemSalva[]; selecionada: string | null; selecionar: (id: string | null) => void; mudar: Mudar; aoErrar: (m: string) => void; receberFoto: ReceberFoto; imagens: Imagens }) {
   const camadas = slide.camadas ?? [];
   const atual = camadas.find((c) => c.id === selecionada);
   const cheio = camadas.length >= MAXIMO_DE_CAMADAS;
@@ -203,6 +226,10 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
         <Box size={16} aria-hidden="true" />Elemento 3D
       </button>
       <Galeria aberta={!!galeria} aoFechar={() => setGaleria(null)} aoEscolher={escolher} />
+      <Arquivo rotulo="Minha foto sem fundo" desligado={cheio} aoEscolher={(arquivo) => receberFoto(arquivo, null, true)}>
+        <UserRound size={16} aria-hidden="true" />
+      </Arquivo>
+      <p className="-mt-1 text-xs">Ou arraste uma foto para cima do slide. Dois cliques numa foto trocam por outra.</p>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "texto", h: 90, texto: "Seu texto", fonte: (marca.font in FONTES ? marca.font : "moderna") as Fonte, tamanho: 64, peso: 700, cor: fundoEscuro ? "#ffffff" : "#17141f", alinhar: "center" })}>
           <Type size={16} aria-hidden="true" />Texto
@@ -272,8 +299,29 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
           {(atual.tipo === "foto" || atual.tipo === "elemento") && (
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="btn btn-secundaria" onClick={() => setGaleria("trocar")}>Trocar por 3D</button>
-              <Enviar rotulo="Trocar por foto" kind="foto" aoErrar={aoErrar} aoEnviar={(nova) => trocar({ tipo: "foto", imagem: nova.id, raio: 0 }, nova.largura, nova.altura)} />
+              {atual.tipo === "foto" ? (
+                <Arquivo rotulo="Trocar a foto" aoEscolher={(arquivo) => receberFoto(arquivo, atual.id)} />
+              ) : (
+                <Enviar rotulo="Trocar por foto" kind="foto" aoErrar={aoErrar} aoEnviar={(nova) => trocar({ tipo: "foto", imagem: nova.id, raio: 0 }, nova.largura, nova.altura)} />
+              )}
             </div>
+          )}
+          {atual.tipo === "foto" && (
+            <>
+              <button
+                type="button"
+                className="btn btn-secundaria w-full"
+                disabled={!(imagens.get(atual.imagem) ?? fotoPronta(atual.imagem))}
+                onClick={() => receberFoto((imagens.get(atual.imagem) ?? fotoPronta(atual.imagem))!, atual.id, true)}
+              >
+                Remover o fundo desta foto
+              </button>
+              <Deslizante rotulo="Aproximar" min={100} max={300} valor={atual.zoom ?? 100} aoMudar={(zoom) => alterar({ zoom })} />
+              <Deslizante rotulo="Enquadrar na horizontal" valor={atual.foco?.x ?? 50} aoMudar={(x) => alterar({ foco: { x, y: atual.foco?.y ?? (atual.recorte ? 100 : 50) } })} />
+              <Deslizante rotulo="Enquadrar na vertical" valor={atual.foco?.y ?? (atual.recorte ? 100 : 50)} aoMudar={(y) => alterar({ foco: { x: atual.foco?.x ?? 50, y } })} />
+              <Escolha rotulo="Filtro" valor={atual.filtro ?? ""} opcoes={[["", "Nenhum"], ["pb", "Preto e branco"], ["granulado", "Preto e branco granulado"]]} aoMudar={(f) => alterar({ filtro: f || undefined })} />
+              <Chave rotulo="Moldura para foto sem fundo" ligada={!!atual.recorte} aoMudar={(recorte) => alterar({ recorte })} />
+            </>
           )}
           {atual.tipo === "elemento" && atual.acabamento === "clay" && <Chave rotulo="Pintar com a cor da marca" ligada={!!atual.tingir} aoMudar={(tingir) => alterar({ tingir })} />}
           {atual.tipo === "texto" && (

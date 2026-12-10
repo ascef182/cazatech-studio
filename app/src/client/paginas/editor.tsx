@@ -6,9 +6,10 @@ import { atualizarCarrossel, getMinhaMarca, obterCarrossel, useQuery } from "was
 import { Link, routes } from "wasp/client/router";
 import { adaptarAoFormato } from "../../studio/estilos";
 import { baixarPdf, baixarSlide, baixarZip } from "../../studio/exportar";
-import { FORMATOS, VERSAO_ABERTA, type Camada, type DadosDaMarca, type Formato, type Slide } from "../../studio/opcoes";
+import { MAXIMO_DE_CAMADAS, FORMATOS, VERSAO_ABERTA, type Camada, type DadosDaMarca, type Formato, type Slide } from "../../studio/opcoes";
 import { TrocarEstilo } from "../estilo";
-import { useImagens } from "../imagens";
+import { enviarImagem, useImagens } from "../imagens";
+import { removerFundo } from "../recorte";
 import { Palco } from "../palco";
 import { AbaCamadas, AbaEstilo, AbaTexto } from "../painel";
 import { Esqueleto, MARCA_DE_EXEMPLO, Tela, Vazio } from "../pecas";
@@ -97,6 +98,7 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
   const [selecionada, setSelecionada] = useState<string | null>(null);
   const [baixando, setBaixando] = useState(false);
   const [erro, setErro] = useState("");
+  const [preparando, setPreparando] = useState("");
   const [copiada, setCopiada] = useState(false);
   const [trocandoEstilo, setTrocandoEstilo] = useState(false);
   const ativo = Math.min(ativoPedido, slides.length - 1);
@@ -156,6 +158,45 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
     });
     ir(ativo + passo);
   }
+  // Recebe uma foto da pessoa. Em moldura de recorte, o fundo sai antes de guardar.
+  async function receberFoto(arquivo: Blob | HTMLImageElement, alvo: string | null, cortar = false) {
+    const indice = ativo;
+    const moldura = slide.camadas?.find((c) => c.id === alvo && c.tipo === "foto");
+    const noFundo = !alvo && !cortar && slide.fundo === "imagem";
+    const recortar = cortar || (moldura?.tipo === "foto" && !!moldura.recorte);
+    const noSlide = (fn: (s: Slide) => Slide) => mudarSlides((todos) => todos.map((s, i) => (i === indice ? fn(s) : s)));
+    setErro("");
+    try {
+      let final = arquivo instanceof File ? arquivo : null;
+      if (recortar) {
+        setPreparando("Tirando o fundo da foto…");
+        // Se o recorte falhar numa foto enviada, ela entra inteira e a pessoa é avisada.
+        final = await removerFundo(arquivo).catch((x: Error) => {
+          if (!final) throw x;
+          setErro(`${x.message} A foto entrou com o fundo.`);
+          return final;
+        });
+      }
+      if (!final) return;
+      setPreparando("Guardando a foto…");
+      const nova = await enviarImagem(final, noFundo ? "fundo" : "foto");
+      if (noFundo) noSlide((s) => ({ ...s, imagem: nova.id }));
+      else if (moldura) noSlide((s) => ({ ...s, camadas: s.camadas?.map((c) => (c.id === moldura.id && c.tipo === "foto" ? { ...c, imagem: nova.id, recorte: recortar, zoom: undefined, foco: undefined } : c)) }));
+      else {
+        const k = Math.min(720 / nova.largura, 760 / nova.altura);
+        const w = Math.round(nova.largura * k);
+        const h = Math.round(nova.altura * k);
+        const camada: Camada = { id: crypto.randomUUID(), tipo: "foto", imagem: nova.id, raio: 0, recorte: recortar, x: Math.round((1080 - w) / 2), y: FORMATOS[formato].altura - 130 - h, w, h, giro: 0, opacidade: 100, sombra: 0, atras: false };
+        noSlide((s) => ({ ...s, camadas: [...(s.camadas ?? []), camada].slice(0, MAXIMO_DE_CAMADAS) }));
+        setSelecionada(camada.id);
+      }
+    } catch (x) {
+      setErro(x instanceof Error ? x.message : "Não foi possível usar esta foto.");
+    } finally {
+      setPreparando("");
+    }
+  }
+
   const aplicarATodos = () =>
     mudarSlides((s) => s.map(({ ...x }) => ({ ...x, fundo: slide.fundo, imagem: slide.imagem, veu: slide.veu, fonteTitulo: slide.fonteTitulo, corTexto: slide.corTexto, sombraTexto: slide.sombraTexto, caixaAlta: slide.caixaAlta, granulado: slide.granulado, cabecalho: slide.cabecalho, rodape: slide.rodape, corFundo: slide.corFundo, fonteTexto: slide.fonteTexto, pesoTitulo: slide.pesoTitulo, italico: slide.italico, marcaTexto: slide.marcaTexto, botao: slide.botao, moldura: slide.moldura })));
   function mudarFormato(novo: Formato) {
@@ -194,11 +235,12 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
         </button>
       </div>
       {erro && <p className="text-erro text-sm" role="alert">{erro}</p>}
+      {preparando && <p className="text-titulo text-sm font-medium" role="status" data-preparando>{preparando}</p>}
 
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <section className="cartao flex min-h-0 min-w-0 flex-col gap-3 !p-3" aria-label="Pré-visualização">
           <div className="bg-superficie h-[56vh] min-h-0 rounded-xl p-4 lg:h-auto lg:flex-1">
-            <Palco slide={slide} {...opcoes} indice={ativo} selecionada={selecionada} aoSelecionar={setSelecionada} aoMudar={mudarCamada} aoRemover={removerCamada} />
+            <Palco slide={slide} {...opcoes} indice={ativo} selecionada={selecionada} aoSelecionar={setSelecionada} aoMudar={mudarCamada} aoRemover={removerCamada} aoReceberFoto={receberFoto} />
           </div>
           <div className="flex flex-none items-center gap-2 overflow-x-auto p-1">
             {slides.map((s, i) => (
@@ -224,7 +266,7 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
             abas={[
               { id: "texto", nome: "Texto", conteudo: <AbaTexto slide={slide} mudar={mudar} /> },
               { id: "estilo", nome: "Estilo", conteudo: <AbaEstilo slide={slide} marca={marca} fotos={fotos} mudar={mudar} aoErrar={setErro} aplicarATodos={aplicarATodos} trocarEstilo={() => setTrocandoEstilo(true)} /> },
-              { id: "camadas", nome: "Camadas", conteudo: <AbaCamadas slide={slide} marca={marca} fotos={fotos} selecionada={selecionada} selecionar={setSelecionada} mudar={mudar} aoErrar={setErro} /> },
+              { id: "camadas", nome: "Camadas", conteudo: <AbaCamadas slide={slide} marca={marca} fotos={fotos} selecionada={selecionada} selecionar={setSelecionada} mudar={mudar} aoErrar={setErro} receberFoto={receberFoto} imagens={imagens} /> },
               {
                 id: "post",
                 nome: "Post",

@@ -13,10 +13,19 @@ type Props = Opcoes & {
   aoSelecionar: (id: string | null) => void;
   aoMudar: (id: string, parte: Partial<Camada>) => void;
   aoRemover: (id: string) => void;
+  // Foto solta no slide ou escolhida com dois cliques: `id` é a moldura que a recebe (ou nenhuma).
+  aoReceberFoto: (arquivo: File, id: string | null) => void;
 };
 
-export function Palco({ slide, selecionada, aoSelecionar, aoMudar, aoRemover, ...opcoes }: Props) {
+export function Palco({ slide, selecionada, aoSelecionar, aoMudar, aoRemover, aoReceberFoto, ...opcoes }: Props) {
   const area = useRef<HTMLDivElement>(null);
+  const escolha = useRef<HTMLInputElement>(null);
+  const destino = useRef<string | null>(null);
+  const [soltando, setSoltando] = useState(false);
+  const abrirEscolha = (id: string | null) => {
+    destino.current = id;
+    escolha.current?.click();
+  };
   const altura = FORMATOS[opcoes.formato].altura;
   const [tamanho, setTamanho] = useState({ w: 0, h: 0 });
   const [guias, setGuias] = useState({ x: false, y: false });
@@ -81,16 +90,52 @@ export function Palco({ slide, selecionada, aoSelecionar, aoMudar, aoRemover, ..
   }
 
   return (
-    <div ref={area} className="relative flex size-full items-center justify-center" onPointerDown={() => aoSelecionar(null)}>
+    <div
+      ref={area}
+      className={`relative flex size-full items-center justify-center rounded-lg ${soltando ? "outline-controle outline-2 outline-dashed" : ""}`}
+      onPointerDown={() => aoSelecionar(null)}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setSoltando(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setSoltando(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setSoltando(false);
+        const arquivo = e.dataTransfer.files[0];
+        if (!arquivo) return;
+        const moldura = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.matches('[data-camada="foto"]'));
+        aoReceberFoto(arquivo, moldura?.getAttribute("data-id") ?? null);
+      }}
+      onDoubleClick={() => slide.fundo === "imagem" && abrirEscolha(null)}
+    >
+      <input
+        ref={escolha}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        data-escolha-de-foto
+        onChange={(e) => {
+          const arquivo = e.target.files?.[0];
+          e.target.value = "";
+          if (arquivo) aoReceberFoto(arquivo, destino.current);
+        }}
+      />
       <div className="shadow-suave absolute overflow-hidden rounded-lg" style={{ width: tamanho.w, height: tamanho.h }}>
         <Tela slide={slide} {...opcoes} largura={1080} className="size-full" />
         {(slide.camadas ?? []).map((c) => (
           <div
             key={c.id}
             data-camada={c.tipo}
+            data-id={c.id}
+            onDoubleClick={(e) => {
+              e.stopPropagation();
+              if (c.tipo === "foto") abrirEscolha(c.id);
+            }}
             tabIndex={0}
             role="button"
-            aria-label={`${NOMES[c.tipo]}. Setas movem, Delete apaga.`}
+            aria-label={`${NOMES[c.tipo]}. Setas movem, Delete apaga.${c.tipo === "foto" ? " Dois cliques trocam a foto." : ""}`}
             aria-pressed={selecionada === c.id}
             onFocus={() => aoSelecionar(c.id)}
             onKeyDown={(e) => teclado(e, c)}

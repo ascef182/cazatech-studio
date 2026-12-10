@@ -2,6 +2,7 @@
 import { zipSync } from "fflate";
 import { carregarFontes, desenhar } from "./desenho";
 import { carregarElementos } from "./elementos";
+import { carregarFotos } from "./fotos";
 import { FORMATOS, type DadosDaMarca, type Formato, type Imagens, type Slide } from "./opcoes";
 
 type Pedido = { slides: Slide[]; marca: DadosDaMarca; formato: Formato; nome: string; imagens: Imagens; apenas?: number };
@@ -9,7 +10,7 @@ type Pedido = { slides: Slide[]; marca: DadosDaMarca; formato: Formato; nome: st
 export const nomeDeArquivo = (nome: string) => nome.replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 60) || "carrossel";
 
 async function renderizar({ slides, marca, formato, imagens, apenas }: Pedido, tipo: "image/png" | "image/jpeg") {
-  await Promise.all([carregarFontes(), carregarElementos(slides)]);
+  await Promise.all([carregarFontes(), carregarElementos(slides), carregarFotos(slides)]);
   const canvas = document.createElement("canvas");
   const saida: Uint8Array<ArrayBuffer>[] = [];
   for (const [indice, slide] of slides.entries()) {
