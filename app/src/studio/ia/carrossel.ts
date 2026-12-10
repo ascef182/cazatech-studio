@@ -1,5 +1,6 @@
 // O que se pede ao modelo e o que se aceita de volta. A IA escreve; o estilo desenha.
 import * as z from "zod";
+import { ELEMENTOS } from "../elementos";
 
 const campo = { type: "string" };
 export const FORMATO_DA_RESPOSTA = {
@@ -14,8 +15,8 @@ export const FORMATO_DA_RESPOSTA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["chamada", "titulo", "sub", "cta", "foto"],
-        properties: { chamada: campo, titulo: campo, sub: campo, cta: campo, foto: campo },
+        required: ["chamada", "titulo", "sub", "cta", "foto", "objeto", "destaque"],
+        properties: { chamada: campo, titulo: campo, sub: campo, cta: campo, foto: campo, objeto: { type: "string", enum: Object.keys(ELEMENTOS) }, destaque: campo },
       },
     },
   },
@@ -28,6 +29,8 @@ Regras:
 - "chamada" é um rótulo de 1 a 3 palavras. "sub" é uma frase curta de até 18 palavras, ou vazio.
 - "cta" só no último slide (até 4 palavras); nos outros, vazio.
 - "foto" descreve em uma frase uma fotografia que combine com o slide, sem texto escrito nela.
+- "objeto" é o objeto 3D que melhor representa o slide; evite repetir. Opções (código = o que é): ${Object.entries(ELEMENTOS).map(([id, [nome]]) => `${id} = ${nome}`).join("; ")}.
+- "destaque" é uma frase de 2 a 4 palavras, como um bilhete colado no slide.
 - "legenda" é o texto da publicação, com até 600 caracteres e poucas hashtags.
 - Não invente números, preços, depoimentos nem promessas de resultado. Em saúde, direito e finanças, informe sem prometer.`;
 
@@ -41,7 +44,7 @@ const ate = (max: number) => z.string().transform((s) => s.trim().slice(0, max))
 export const respostaSchema = z.object({
   nome: ate(80),
   legenda: ate(2200),
-  slides: z.array(z.object({ chamada: ate(60), titulo: ate(140), sub: ate(280), cta: ate(40), foto: ate(300) })).min(1),
+  slides: z.array(z.object({ chamada: ate(60), titulo: ate(140), sub: ate(280), cta: ate(40), foto: ate(300), objeto: ate(40).catch(""), destaque: ate(40).catch("") })).min(1),
 });
 export type CarrosselDaIA = z.infer<typeof respostaSchema>;
 

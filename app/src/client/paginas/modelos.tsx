@@ -47,7 +47,7 @@ export function CriarPage() {
       }
     >
       {aviso && <p className="text-erro text-sm" role="alert">{aviso}</p>}
-      <CriarComIa brandId={marca.data?.id} />
+      <CriarComIa brandId={marca.data?.id} marca={marca.data?.name} />
       <div className="grid gap-4 xl:grid-cols-2">
         {modelos.map((m) => {
           const slides = slidesDe(m);

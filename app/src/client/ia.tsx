@@ -6,6 +6,7 @@ import { api, handleApiError } from "wasp/client/api";
 import { apagarChaveIa, criarCarrossel, getIa, salvarChaveIa, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
 import { aplicarEstilo, ESTILOS, type Estilo } from "../studio/estilos";
+import { ELEMENTOS, type Elemento } from "../studio/elementos";
 import { type CarrosselDaIA } from "../studio/ia/carrossel";
 import { PROVEDORES, SOBRE_O_PROVEDOR, type Provedor } from "../studio/ia/opcoes";
 import { PROMPTS } from "../studio/ia/prompts";
@@ -36,14 +37,41 @@ async function fotoDaIa(descricao: string, formato: Formato, recorte: boolean): 
   return new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], "ia", { type: tipo });
 }
 
-// Os textos vêm da IA; o desenho vem do estilo escolhido.
-function vestir(textos: { chamada: string; titulo: string; sub: string; cta: string }[], estilo: Estilo): Slide[] {
-  const slides = textos.map(({ chamada, titulo, sub, cta }): Slide => ({ chamada, titulo, sub, cta, fundo: "liso", layout: "base" }));
-  // Peças com frases de exemplo (notificação, balão, bilhete) não combinam com outro assunto.
-  return aplicarEstilo(slides, estilo).map((s) => ({ ...s, camadas: s.camadas?.filter((c) => c.tipo !== "peca" || c.peca === "barra" || c.peca === "arraste" || c.peca === "codigo") }));
+// O texto das peças do modelo (balão, bilhete…) passa a falar do assunto.
+function escrever(peca: string, atual: string, destaque: string, marca: string): string {
+  if (peca === "barra") return [marca, ...atual.split("\n").slice(1)].join("\n");
+  if (!destaque) return atual;
+  if (peca === "balao") return `Mensagem\n${destaque}`;
+  if (peca === "notificacao") return `${destaque}\nagora`;
+  if (peca === "nota") return destaque.replace(" ", "\n");
+  return atual;
 }
 
-export function CriarComIa({ brandId }: { brandId?: string }) {
+// Os textos e a escolha dos objetos vêm da IA; o desenho vem do estilo.
+function vestir(da: CarrosselDaIA["slides"], estilo: Estilo, marca: string): Slide[] {
+  const slides = da.map(({ chamada, titulo, sub, cta }): Slide => ({ chamada, titulo, sub, cta, fundo: "liso", layout: "base" }));
+  return aplicarEstilo(slides, estilo).map((s, i) => {
+    let trocou = false;
+    let escrito = false;
+    return {
+      ...s,
+      camadas: s.camadas?.map((c) => {
+        if (c.tipo === "peca") {
+          // Com várias peças no mesmo slide, só a primeira recebe a frase, para não repetir.
+          const texto = escrever(c.peca, c.texto, c.peca === "barra" || !escrito ? da[i].destaque : "", marca).slice(0, 160);
+          if (c.peca !== "barra" && texto !== c.texto) escrito = true;
+          return { ...c, texto };
+        }
+        // O primeiro objeto 3D do slide é o assunto; os outros são enfeite do estilo.
+        if (c.tipo !== "elemento" || trocou || !Object.hasOwn(ELEMENTOS, da[i].objeto)) return c;
+        trocou = true;
+        return { ...c, elemento: da[i].objeto as Elemento };
+      }),
+    };
+  });
+}
+
+export function CriarComIa({ brandId, marca }: { brandId?: string; marca?: string }) {
   const chave = useQuery(getIa);
   const navegar = useNavigate();
   const [tema, setTema] = useState("");
@@ -76,6 +104,15 @@ export function CriarComIa({ brandId }: { brandId?: string }) {
     );
   }
 
+  // Diz antes o que o visual escolhido usa, para ninguém esperar o que ele não tem.
+  const doVisual = ESTILOS.find((e) => e.nome === nomeDoEstilo)!.montar().flatMap((s) => [...(s.camadas ?? []).map((c) => c.tipo as string), s.fundo === "imagem" ? "fundo" : ""]);
+  const molduras = doVisual.filter((t) => t === "foto").length;
+  const imagens = molduras
+    ? `Este visual tem fotos: ligue "Gerar também as fotos" para a IA criar fotos do seu tema; desligado, entram fotos de exemplo.`
+    : doVisual.includes("elemento")
+      ? "Este visual usa objetos 3D, que a IA escolhe conforme o tema, sem custo de imagem."
+      : "Este visual usa fotos de fundo de exemplo; troque pelas suas no editor.";
+
   async function criar(evento: FormEvent) {
     evento.preventDefault();
     if (!brandId) return navegar(routes.MarcaRoute.to);
@@ -91,9 +128,9 @@ export function CriarComIa({ brandId }: { brandId?: string }) {
       const estilo = ESTILOS.find((e) => e.nome === nomeDoEstilo)!;
       setAndamento("Escrevendo (até 2 minutos)…");
       const resposta = await gerar<CarrosselDaIA>("gerar-carrossel-ia", { tema, quantos: Math.min(10, estilo.montar().length) }, 130);
-      const slides = vestir(resposta.slides, estilo);
+      const slides = vestir(resposta.slides, estilo, marca ?? "Sua marca");
       let falha = "";
-      if (comFotos) {
+      if (comFotos && molduras) {
         const comMoldura = slides.flatMap((s, i) => (s.camadas?.some((c) => c.tipo === "foto") ? [i] : []));
         for (const [n, i] of comMoldura.entries()) {
           setAndamento(`Criando a foto ${n + 1} de ${comMoldura.length}…`);
@@ -145,9 +182,10 @@ export function CriarComIa({ brandId }: { brandId?: string }) {
             {ESTILOS.map((e) => <option key={e.nome}>{e.nome}</option>)}
           </select>
         </label>
-        <div className="min-w-60"><Chave rotulo="Gerar também as fotos" ligada={comFotos} aoMudar={setComFotos} /></div>
+        {molduras > 0 && <div className="min-w-60"><Chave rotulo="Gerar também as fotos" ligada={comFotos} aoMudar={setComFotos} /></div>}
         <button className="btn btn-primaria ml-auto" disabled={!!andamento}>{andamento || "Criar carrossel"}</button>
       </div>
+      <p className="text-titulo text-sm">{imagens}</p>
       <p className="text-xs">
         Usa a sua chave do {SOBRE_O_PROVEDOR[chave.data.provedor].nome}: o tema, o nome, o ramo e o tom da marca são enviados a ele, e o uso pode ser cobrado. Revise tudo antes de publicar.
       </p>
