@@ -6,7 +6,7 @@ export const PROMPTS: { nicho: string; prompts: Pronto[] }[] = [
   {
     nicho: "Criadores",
     prompts: [
-      { nome: "Erros de iniciante", visual: "Manchete", tema: "5 erros de quem está começando em [assunto]. Capa provocando curiosidade, um erro por slide com o que fazer no lugar, e no último um convite para salvar." },
+      { nome: "Erros de iniciante", visual: "Manchete", tema: "5 erros de quem está começando a [atividade, como gravar vídeos]. Capa provocando curiosidade, um erro por slide com o que fazer no lugar, e no último um convite para salvar." },
       { nome: "Passo a passo", visual: "Colagem criador", tema: "Como [resultado que a pessoa quer] em 5 passos simples, para quem [situação do público]. Capa com a promessa honesta, um passo por slide com uma ação para fazer hoje, e no último um convite para salvar." },
       { nome: "Bastidor", visual: "Bastidor", tema: "Bastidor de como eu faço [trabalho ou conteúdo]. Capa na primeira pessoa, depois as etapas reais do processo, uma por slide, e no último uma pergunta para o público responder nos comentários." },
       { nome: "Mito ou verdade", visual: "Social", tema: "Mitos e verdades sobre [assunto]. Capa chamando para testar o que a pessoa sabe, um item por slide dizendo se é mito ou verdade e por quê, e no último um convite para enviar a alguém." },
