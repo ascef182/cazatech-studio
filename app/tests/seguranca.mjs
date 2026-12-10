@@ -174,11 +174,11 @@ await teste("envio de imagem: só PNG, JPEG ou WebP de verdade e dentro do taman
   imagemA = ok.dados.json.id;
   const svg = `data:image/svg+xml;base64,${base64('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>')}`;
   const disfarcado = `data:image/png;base64,${base64("<html><script>alert(1)</script></html>")}`;
-  const grande = `data:image/png;base64,${Buffer.concat([Buffer.from(PNG.split(",")[1], "base64"), Buffer.alloc(350_000)]).toString("base64")}`;
+  const grande = `data:image/png;base64,${Buffer.concat([Buffer.from(PNG.split(",")[1], "base64"), Buffer.alloc(950_000)]).toString("base64")}`;
   for (const dataUrl of [svg, disfarcado, "https://mal.test/x.png", grande]) {
     assert.equal((await op("salvar-imagem", { kind: "fundo", dataUrl }, a.sessao)).status, 400, dataUrl.slice(0, 40));
   }
-  assert.equal((await op("salvar-imagem", { kind: "fundo", dataUrl: PNG + "A".repeat(700_000) }, a.sessao)).status, 413);
+  assert.equal((await op("salvar-imagem", { kind: "fundo", dataUrl: PNG + "A".repeat(1_500_000) }, a.sessao)).status, 413);
 });
 
 await teste("imagem é privada: outro usuário não vê, não apaga e não usa como logo", async () => {

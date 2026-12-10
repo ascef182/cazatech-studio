@@ -24,8 +24,8 @@ export const NOMES_DE_FONTE: Record<keyof typeof FONTES, string> = {
   manuscrita: "Manuscrita",
 };
 export const MAXIMO_DE_CAMADAS = 12;
-export const MAXIMO_DE_IMAGENS = 12;
-export const MAXIMO_DE_BYTES_DA_IMAGEM = 340_000;
+export const MAXIMO_DE_IMAGENS = 24;
+export const MAXIMO_DE_BYTES_DA_IMAGEM = 900_000;
 export const FORMATOS = {
   retrato: { nome: "4:5", altura: 1350, topo: 90, base: 90 },
   quadrado: { nome: "1:1", altura: 1080, topo: 80, base: 80 },
@@ -71,7 +71,7 @@ export type CamadaDeTexto = Base & {
   cor: string;
   alinhar: "left" | "center" | "right";
 };
-export type CamadaDeFoto = Base & { tipo: "foto"; imagem: string; raio: number };
+export type CamadaDeFoto = Base & { tipo: "foto"; imagem: string; raio: number; brilho?: number };
 export type CamadaDeForma = Base & { tipo: "forma"; forma: "retangulo" | "elipse"; cor: string; raio: number };
 export type Camada = CamadaDeTexto | CamadaDeFoto | CamadaDeForma;
 export type DadosDaMarca = { name: string; handle: string; color: string; theme: string; font: string; logoId: string | null };

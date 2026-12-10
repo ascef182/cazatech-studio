@@ -35,7 +35,7 @@ const geral = rateLimit({ ...comum, windowMs: 60 * 1000, limit: 300 });
 // Só o envio de imagem aceita corpo grande; o resto fica no limite padrão (100 KB).
 const ehEnvioDeImagem = (url: string) => url.split("?")[0] === "/operations/salvar-imagem";
 const jsonPadrao = express.json();
-const jsonDeImagem = express.json({ limit: "600kb" });
+const jsonDeImagem = express.json({ limit: "1300kb" });
 // Um carrossel cheio de camadas, ou um mês inteiro, passa de 100 KB.
 const ehCarrossel = (url: string) => /^\/operations\/(criar-carrossel|atualizar-carrossel|gerar-mes)$/.test(url.split("?")[0]);
 const jsonDeCarrossel = express.json({ limit: "300kb" });

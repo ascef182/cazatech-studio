@@ -40,7 +40,7 @@ const base = {
 };
 const camadaSchema = z.discriminatedUnion("tipo", [
   z.strictObject({ ...base, tipo: z.literal("texto"), texto: texto(280), fonte, tamanho: entre(12, 320), peso: z.union([z.literal(300), z.literal(500), z.literal(700)]), cor, alinhar: z.enum(["left", "center", "right"]) }),
-  z.strictObject({ ...base, tipo: z.literal("foto"), imagem: id, raio: entre(0, 1080) }),
+  z.strictObject({ ...base, tipo: z.literal("foto"), imagem: id, raio: entre(0, 1080), brilho: entre(0, 100).optional() }),
   z.strictObject({ ...base, tipo: z.literal("forma"), forma: z.enum(["retangulo", "elipse"]), cor, raio: entre(0, 1080) }),
 ]);
 
