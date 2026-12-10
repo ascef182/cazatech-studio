@@ -27,6 +27,10 @@ function explicar(erro: unknown, provedor: Provedor): never {
   const detalhe = erro instanceof ErroDoProvedor && erro.detalhe ? ` (${erro.detalhe})` : "";
   // Nunca devolve 401: o app entenderia que a sessão caiu.
   if (status === 401 || status === 403) throw new HttpError(400, `O ${nome} recusou a chave ou ela não tem acesso a este modelo.${detalhe}`);
+  // "limit: 0" quer dizer que o plano não inclui este modelo: esperar não resolve.
+  if (status === 429 && erro instanceof ErroDoProvedor && /limit: 0\b/.test(erro.detalhe)) {
+    throw new HttpError(429, `O seu plano no ${nome} não inclui este modelo (limite zero). Para fotos, ative o faturamento no provedor ou use outro; os textos continuam funcionando.`);
+  }
   if (status === 429) throw new HttpError(429, `O ${nome} informou limite de uso ou falta de créditos.${detalhe}`);
   if (status) throw new HttpError(502, `O ${nome} não conseguiu atender.${detalhe}`);
   throw new HttpError(502, `Sem resposta do ${nome}. Confira a internet e tente de novo.`);

@@ -14,7 +14,7 @@ export class ErroDoProvedor extends Error {
 
 // Tira da mensagem do provedor qualquer coisa com cara de chave antes de mostrar.
 export const semSegredos = (texto: string, chave: string) =>
-  texto.split(chave).join("…").replace(/[A-Za-z0-9_\-*.]{24,}/g, "…").slice(0, 200);
+  texto.split(chave).join("…").replace(/[A-Za-z0-9_\-*.]{24,}/g, (t) => (/^(gemini|gpt)-/.test(t) ? t : "…")).slice(0, 200);
 
 async function pedir(provedor: Provedor, caminho: string, chave: string, corpo?: unknown, espera = 90_000): Promise<any> {
   const bases = { gemini: "https://generativelanguage.googleapis.com/v1beta", openai: "https://api.openai.com/v1", openrouter: "https://openrouter.ai/api/v1" };
