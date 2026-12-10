@@ -2,7 +2,7 @@
 export const FUNDOS = ["liso", "cor", "gradiente", "manchas", "aneis", "imagem"] as const;
 export const LAYOUTS = ["base", "centro", "destaque", "numero", "citacao", "dividido"] as const;
 export const FONTES = {
-  moderna: "Satoshi",
+  moderna: "Figtree",
   elegante: "Fraunces",
   amigavel: "Nunito",
   geometrica: "Montserrat",

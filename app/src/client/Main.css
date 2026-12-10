@@ -1,4 +1,8 @@
 @import "tailwindcss";
+@import "@fontsource/figtree/latin-300.css";
+@import "@fontsource/figtree/latin-400.css";
+@import "@fontsource/figtree/latin-500.css";
+@import "@fontsource/figtree/latin-700.css";
 @import "@fontsource/montserrat/latin-300.css";
 @import "@fontsource/montserrat/latin-500.css";
 @import "@fontsource/montserrat/latin-700.css";
@@ -13,11 +17,6 @@
 @import "@fontsource/nunito/latin-300.css";
 @import "@fontsource/nunito/latin-500.css";
 @import "@fontsource/nunito/latin-700.css";
-
-@font-face { font-family: "Satoshi"; font-weight: 300; font-display: swap; src: url("/fonts/Satoshi-Light.woff2") format("woff2"); }
-@font-face { font-family: "Satoshi"; font-weight: 400; font-display: swap; src: url("/fonts/Satoshi-Regular.woff2") format("woff2"); }
-@font-face { font-family: "Satoshi"; font-weight: 500; font-display: swap; src: url("/fonts/Satoshi-Medium.woff2") format("woff2"); }
-@font-face { font-family: "Satoshi"; font-weight: 700; font-display: swap; src: url("/fonts/Satoshi-Bold.woff2") format("woff2"); }
 
 /* Fundo neutro e cartões brancos; o rosa aparece só em ação e item ativo. */
 @theme static {
@@ -35,7 +34,7 @@
   --color-sucesso: #047857;
   --color-alerta: #92400E;
   --color-erro: #BE123C;
-  --font-sans: "Satoshi", system-ui, sans-serif;
+  --font-sans: "Figtree", system-ui, sans-serif;
   --shadow-suave: 0 1px 3px 0 rgb(30 27 58 / 0.08);
 }
 
