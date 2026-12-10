@@ -2,9 +2,11 @@
 import { Sparkles } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
-import { apagarChaveIa, criarCarrossel, gerarCarrosselIa, gerarImagemIa, getIa, salvarChaveIa, useQuery } from "wasp/client/operations";
+import { api, handleApiError } from "wasp/client/api";
+import { apagarChaveIa, criarCarrossel, getIa, salvarChaveIa, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
 import { aplicarEstilo, ESTILOS, type Estilo } from "../studio/estilos";
+import { type CarrosselDaIA } from "../studio/ia/carrossel";
 import { PROVEDORES, SOBRE_O_PROVEDOR, type Provedor } from "../studio/ia/opcoes";
 import { PROMPTS } from "../studio/ia/prompts";
 import { type Formato, type Slide } from "../studio/opcoes";
@@ -12,11 +14,23 @@ import { enviarImagem } from "./imagens";
 import { removerFundo } from "./recorte";
 import { Chave } from "./ui";
 
-const motivo = (x: unknown) => (x instanceof Error ? x.message : "Algo deu errado. Tente de novo.");
+const motivo = (x: unknown) =>
+  x instanceof Error && x.name === "TimeoutError" ? "A IA demorou demais para responder. Tente de novo." : x instanceof Error ? x.message : "Algo deu errado. Tente de novo.";
+
+// As ações do Wasp desistem em 10 segundos; gerar com IA demora mais, então estas duas
+// são chamadas direto, com prazo um pouco maior que o do servidor.
+async function gerar<T>(acao: "gerar-carrossel-ia" | "gerar-imagem-ia", dados: object, segundos: number): Promise<T> {
+  try {
+    const resposta = await api.post(`operations/${acao}`, { json: { json: dados }, timeout: segundos * 1000, retry: 0 }).json<{ json: T }>();
+    return resposta.json;
+  } catch (x) {
+    throw x instanceof Error && x.name === "TimeoutError" ? x : handleApiError(x);
+  }
+}
 
 /** Pede uma imagem ao servidor e devolve como arquivo, igual a uma foto enviada. */
 async function fotoDaIa(descricao: string, formato: Formato, recorte: boolean): Promise<File> {
-  const { dataUrl } = await gerarImagemIa({ descricao, formato, recorte });
+  const { dataUrl } = await gerar<{ dataUrl: string }>("gerar-imagem-ia", { descricao, formato, recorte }, 200);
   const [cabecalho, base64] = dataUrl.split(",");
   const tipo = cabecalho.slice("data:".length, -";base64".length);
   return new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], "ia", { type: tipo });
@@ -75,8 +89,8 @@ export function CriarComIa({ brandId }: { brandId?: string }) {
     }
     try {
       const estilo = ESTILOS.find((e) => e.nome === nomeDoEstilo)!;
-      setAndamento("Escrevendo os slides…");
-      const resposta = await gerarCarrosselIa({ tema, quantos: Math.min(10, estilo.montar().length) });
+      setAndamento("Escrevendo (até 2 minutos)…");
+      const resposta = await gerar<CarrosselDaIA>("gerar-carrossel-ia", { tema, quantos: Math.min(10, estilo.montar().length) }, 130);
       const slides = vestir(resposta.slides, estilo);
       let falha = "";
       if (comFotos) {

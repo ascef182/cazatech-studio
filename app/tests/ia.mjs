@@ -44,8 +44,15 @@ for (const [provedor, corpo] of Object.entries(respostas)) {
     assert.ok(!p.url.includes(CHAVE) && !p.body.includes(CHAVE));
     assert.ok(Object.values(p.headers).some((v) => v.includes(CHAVE)));
     assert.equal(p.redirect, "error");
+    if (provedor === "gemini") assert.equal(p.corpo.generation_config, undefined, "modelo desconhecido não recebe opção de raciocínio");
   });
 }
+await teste("gemini 4: pede raciocínio curto", async () => {
+  pedidos = [];
+  responder(200, respostas.gemini);
+  await pedirTexto("gemini", CHAVE, { ...pedido, modelo: "gemini-4-hydrogen" });
+  assert.deepEqual(pedidos[0].corpo.generation_config, { thinking_level: "low" });
+});
 await teste("imagem: lê a resposta dos três provedores", async () => {
   const png = "iVBORw0KGgo=";
   for (const [provedor, corpo] of Object.entries({

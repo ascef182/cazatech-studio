@@ -49,7 +49,9 @@ type PedidoDeTexto = { modelo: string; instrucoes: string; pedido: string; forma
 export async function pedirTexto(provedor: Provedor, chave: string, { modelo, instrucoes, pedido, formato }: PedidoDeTexto): Promise<unknown> {
   let texto: string | undefined;
   if (provedor === "gemini") {
-    const r = await pedir(provedor, "/interactions", chave, { model: modelo, system_instruction: instrucoes, input: pedido, response_format: { type: "text", mime_type: "application/json", schema: formato }, store: false });
+    // Escrever um carrossel não pede muito raciocínio: menos espera e menos consumo.
+    const raciocinio = /^gemini-[34]/.test(modelo) ? { generation_config: { thinking_level: "low" } } : {};
+    const r = await pedir(provedor, "/interactions", chave, { model: modelo, system_instruction: instrucoes, input: pedido, response_format: { type: "text", mime_type: "application/json", schema: formato }, store: false, ...raciocinio }, 120_000);
     texto = conteudoGemini(r, "text").map((c) => c.text).join("");
   } else if (provedor === "openai") {
     const r = await pedir(provedor, "/responses", chave, { model: modelo, instructions: instrucoes, input: pedido, text: { format: { type: "json_schema", name: "carrossel", strict: true, schema: formato } }, store: false });

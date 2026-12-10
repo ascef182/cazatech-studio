@@ -72,12 +72,14 @@ export const gerarCarrosselIa: GerarCarrosselIa<z.infer<typeof carrosselSchema>,
   const marca = await context.entities.Brand.findFirst({ where: { userId }, orderBy: { createdAt: "asc" } });
   if (!marca) throw new HttpError(400, "Defina a sua marca primeiro.");
   const { provedor, chave, modeloTexto } = await chaveDe(userId, context.entities.ChaveIA);
+  const inicio = Date.now();
   const bruto = await pedirTexto(provedor, chave, {
     modelo: modeloTexto || SOBRE_O_PROVEDOR[provedor].texto,
     instrucoes: INSTRUCOES,
     pedido: pedidoDoCarrossel(tema, quantos, marca),
     formato: FORMATO_DA_RESPOSTA,
   }).catch((e) => explicar(e, provedor));
+  console.log(`IA: ${provedor} escreveu em ${Math.round((Date.now() - inicio) / 1000)} s`);
   const resposta = respostaSchema.safeParse(bruto);
   if (!resposta.success) throw new HttpError(502, "A IA respondeu fora do formato. Tente de novo.");
   return { ...resposta.data, slides: resposta.data.slides.slice(0, quantos) };
