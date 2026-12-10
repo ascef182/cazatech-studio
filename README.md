@@ -40,7 +40,11 @@ Gerador de carrosséis para Instagram e LinkedIn, em português. Escolha o ramo,
 | Editar um texto do modelo | dois cliques |
 | Trocar uma foto | dois cliques nela |
 
-## Instalar e rodar
+## Instalar para usar
+
+Só quer usar o programa? Instale o [Docker Desktop](https://www.docker.com/products/docker-desktop/) e dê dois cliques no arquivo de abrir, na pasta `instalar` (Mac ou Windows). O passo a passo está em **[instalar/LEIA-ME.md](instalar/LEIA-ME.md)**.
+
+## Rodar para desenvolver
 
 Você precisa de:
 
@@ -128,7 +132,7 @@ LOG_SERVIDOR=/tmp/studio.log node tests/seguranca.mjs
 - [x] Modelos de alto impacto (impacto, objeto, tecnologia, produto)
 - [x] Biblioteca de elementos 3D ([créditos](CREDITOS.md))
 - [x] Estilos editorial, brutalismo, colagem retrô e minimalista premium
-- [ ] Instalação de um clique, só com Docker
+- [x] Instalação de dois cliques, só com Docker
 - [x] Colocar a própria foto no design, enquadrar e remover o fundo
 - [x] Estilos para criadores e modelos para clínicas e imobiliárias
 - [x] Menu de camadas no botão direito, textos arrastáveis, giro, copiar, colar e travar

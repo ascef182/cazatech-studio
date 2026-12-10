@@ -53,3 +53,14 @@ Ninguém garante zero vulnerabilidade. Este arquivo registra o que está protegi
 - **Senha:** o Wasp exige só 8 caracteres e um número.
 - **`npm audit`:** 4 alertas (1 moderado, 3 altos) no `nodemon` e dependências dele, usados só em desenvolvimento. `npm audit --omit=dev`: 0.
 - **Produção ainda não existe:** HTTPS, segredos, cópia de segurança, exclusão de conta e LGPD são da Sprint 6.
+
+## Instalação no próprio computador (`instalar/`)
+
+É um modo para uma pessoa, no computador dela. **Não use esse `compose.yaml` num servidor na internet.**
+
+- Todas as portas publicadas escutam só em `127.0.0.1`; o banco não publica porta nenhuma.
+- A senha do banco e o segredo das sessões são sorteados na primeira abertura e ficam em `instalar/.env`, fora do git e fora da imagem Docker.
+- A confirmação de e-mail é desligada só na imagem local (o `instalar/Dockerfile` ajusta o servidor depois do build). Quem usa o computador pode criar conta. O build de produção continua exigindo confirmação.
+- "Esqueci a senha" entrega numa caixa local (Mailpit, MIT) em `127.0.0.1:4602`. Quem usa o computador consegue ler essa caixa.
+- O servidor não roda como administrador dentro do contêiner, e o site sai com a mesma política de segurança do navegador usada em produção.
+- A cópia de segurança contém contas (com senhas embaralhadas), textos e imagens: guarde como um arquivo pessoal.
