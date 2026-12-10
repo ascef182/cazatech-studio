@@ -45,6 +45,7 @@ const base = {
   borda: z.strictObject({ cor: corOuMarca, largura: entre(1, 40) }).optional(),
   sombraDura: z.boolean().optional(),
   adesivo: z.boolean().optional(),
+  travada: z.boolean().optional(),
 };
 const camadaSchema = z.discriminatedUnion("tipo", [
   z.strictObject({ ...base, tipo: z.literal("texto"), texto: texto(280), fonte, tamanho: entre(12, 320), peso: z.union([z.literal(300), z.literal(500), z.literal(700)]), cor: corOuMarca, alinhar: z.enum(["left", "center", "right"]), caixa: corOuMarca.optional() }),
@@ -54,7 +55,10 @@ const camadaSchema = z.discriminatedUnion("tipo", [
   z.strictObject({ ...base, tipo: z.literal("peca"), peca: z.enum(PECAS), texto: texto(160), cor: corOuMarca }),
 ]);
 
+const ajuste = z.strictObject({ x: entre(-2160, 2160), y: entre(-3840, 3840), escala: entre(40, 250).optional() }).optional();
+
 const slideSchema = z.strictObject({
+  ajustes: z.strictObject({ chamada: ajuste, titulo: ajuste, sub: ajuste, cta: ajuste }).optional(),
   chamada: texto(60),
   titulo: texto(140),
   sub: texto(280),

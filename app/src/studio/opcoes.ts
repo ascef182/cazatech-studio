@@ -48,6 +48,7 @@ export const FORMATOS = {
 
 export type Formato = keyof typeof FORMATOS;
 export type Slide = {
+  ajustes?: Partial<Record<TextoDoSlide, Ajuste>>;
   chamada: string;
   titulo: string;
   sub: string;
@@ -107,7 +108,14 @@ type Base = {
   sombraDura?: boolean;
   // Contorno branco em volta do recorte, como um adesivo.
   adesivo?: boolean;
+  // Travada: não anda nem é apagada sem destravar.
+  travada?: boolean;
 };
+
+// Textos do modelo que a pessoa pode arrastar. `x` e `y` são o deslocamento; `escala` em %.
+export const TEXTOS_DO_SLIDE = ["chamada", "titulo", "sub", "cta"] as const;
+export type TextoDoSlide = (typeof TEXTOS_DO_SLIDE)[number];
+export type Ajuste = { x: number; y: number; escala?: number };
 export type CamadaDeTexto = Base & {
   tipo: "texto";
   texto: string;

@@ -2,7 +2,11 @@
 import { fotoPronta } from "./fotos";
 import { pecaPronta } from "./elementos";
 import { desenharPeca, textura } from "./pecas";
-import { FONTES, FORMATOS, VERSAO_ABERTA, type Camada, type CamadaDeTexto, type DadosDaMarca, type Formato, type Imagens, type Slide } from "./opcoes";
+import { FONTES, FORMATOS, VERSAO_ABERTA, type Camada, type CamadaDeTexto, type DadosDaMarca, type Formato, type Imagens, type Slide, type TextoDoSlide } from "./opcoes";
+import { type Caixa } from "./ordem";
+
+// Onde cada texto do modelo ficou, para o editor deixar arrastar.
+export type Caixas = Partial<Record<TextoDoSlide | "gigante", Caixa>>;
 
 export type Opcoes = { formato: Formato; marca: DadosDaMarca; indice: number; total: number; imagens?: Imagens; marcaDagua?: boolean };
 
@@ -135,7 +139,9 @@ function textoGigante(ctx: CanvasRenderingContext2D, { texto, contorno }: NonNul
     ctx.font = `${peso} 100px "${familia}"`;
     return Math.min(400, (100 * LARGURA * 0.94) / Math.max(1, ctx.measureText(l).width));
   });
-  let y = centro - tamanhos.reduce((s, t) => s + t * 0.92, 0) / 2;
+  const alto = tamanhos.reduce((s, t) => s + t * 0.92, 0);
+  let y = centro - alto / 2;
+  const caixa = { x: LARGURA * 0.03, y, w: LARGURA * 0.94, h: alto };
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
@@ -153,6 +159,7 @@ function textoGigante(ctx: CanvasRenderingContext2D, { texto, contorno }: NonNul
     y += tamanhos[i] * 0.92;
   });
   ctx.restore();
+  return caixa;
 }
 
 const escurecer = (hex: string, q: number) => `rgb(${rgb(hex).map((c) => Math.round(c * (1 - q))).join(",")})`;
@@ -458,10 +465,11 @@ function desenharCamada(ctx: CanvasRenderingContext2D, c: Camada, escala: number
   ctx.restore();
 }
 
-type Item = { destaque?: string; tarja?: boolean; italico?: boolean; familia?: string; texto: string; peso: number; corpo: number; linha: number; cor: string; alfa?: number; aperto?: number; botao?: boolean };
+type Item = { chave?: TextoDoSlide; destaque?: string; tarja?: boolean; italico?: boolean; familia?: string; texto: string; peso: number; corpo: number; linha: number; cor: string; alfa?: number; aperto?: number; botao?: boolean };
 type Area = { topo: number; base: number; ancora: "topo" | "meio" | "base"; centro: boolean };
 
-export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes, largura = LARGURA) {
+export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes, largura = LARGURA): Caixas {
+  const caixas: Caixas = {};
   const { formato, marca, indice, total, imagens, marcaDagua = !VERSAO_ABERTA } = opcoes;
   const f = FORMATOS[formato];
   const H = f.altura;
@@ -555,7 +563,7 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
   if (g?.texto) {
     const centro = g.y !== undefined ? (H * g.y) / 100 : H * (slide.layout === "capa" || slide.layout === "topo" ? 0.66 : 0.5);
     const corDela = g.cor ? (g.cor === "marca" ? cor : g.cor) : destaque;
-    textoGigante(ctx, g, FONTES[g.fonte ?? slide.fonteTitulo ?? "moderna"] ?? familia, corDela, centro, !!g.cor);
+    caixas.gigante = textoGigante(ctx, g, FONTES[g.fonte ?? slide.fonteTitulo ?? "moderna"] ?? familia, corDela, centro, !!g.cor);
   }
 
   for (const c of slide.camadas ?? []) if (c.atras) desenharCamada(ctx, c, escalaDaTela, cor, imagens);
@@ -658,6 +666,21 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
       ctx.font = fonte(b.peso, b.corpo * m.k, b.familia, b.italico);
       ctx.letterSpacing = `${(b.aperto ?? 0) * b.corpo * m.k}px`;
       ctx.textAlign = area.centro ? "center" : "left";
+      // Texto arrastado ou redimensionado pela pessoa: muda só no desenho, o resto da pilha fica.
+      const largo = b.botao
+        ? Math.min(larguraTexto, ctx.measureText(b.texto).width + 80 * m.k)
+        : Math.min(larguraTexto, Math.max(...b.linhas.map((l) => ctx.measureText(l).width)) + (b.tarja ? 28 : 8));
+      const ajuste = b.chave ? slide.ajustes?.[b.chave] : undefined;
+      const zoom = (ajuste?.escala ?? 100) / 100;
+      const cx = area.centro ? LARGURA / 2 : MARGEM + largo / 2;
+      const cy = y + b.altura / 2;
+      ctx.save();
+      if (ajuste) {
+        ctx.translate(cx + ajuste.x, cy + ajuste.y);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-cx, -cy);
+      }
+      if (b.chave) caixas[b.chave] = { x: cx + (ajuste?.x ?? 0) - (largo * zoom) / 2, y: cy + (ajuste?.y ?? 0) - (b.altura * zoom) / 2, w: largo * zoom, h: b.altura * zoom };
       if (b.botao) {
         const w = Math.min(larguraTexto, ctx.measureText(b.texto).width + 80 * m.k);
         const px = area.centro ? (LARGURA - w) / 2 : MARGEM;
@@ -699,19 +722,20 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
         ctx.shadowColor = "transparent";
         ctx.globalAlpha = 1;
       }
+      ctx.restore();
       y += b.altura + 34 * m.k;
     }
     ctx.letterSpacing = "0px";
     return inicio;
   }
 
-  const chamada: Item = { texto: slide.chamada, peso: 500, corpo: 34, linha: 44, cor: destaque };
-  const titulo: Item = { familia: slide.fonteTitulo && FONTES[slide.fonteTitulo], texto: slide.caixaAlta ? slide.titulo.toUpperCase() : slide.titulo, peso: 700, corpo, linha: corpo * 1.08, cor: tinta, aperto: -0.025, italico: slide.italico, tarja: slide.marcaTexto, destaque: slide.fonteDestaque && FONTES[slide.fonteDestaque] };
+  const chamada: Item = { chave: "chamada", texto: slide.chamada, peso: 500, corpo: 34, linha: 44, cor: destaque };
+  const titulo: Item = { chave: "titulo", familia: slide.fonteTitulo && FONTES[slide.fonteTitulo], texto: slide.caixaAlta ? slide.titulo.toUpperCase() : slide.titulo, peso: 700, corpo, linha: corpo * 1.08, cor: tinta, aperto: -0.025, italico: slide.italico, tarja: slide.marcaTexto, destaque: slide.fonteDestaque && FONTES[slide.fonteDestaque] };
   if (slide.pesoTitulo) titulo.peso = slide.pesoTitulo;
   if (condensada) Object.assign(titulo, { corpo: corpo * 1.65, linha: corpo * 1.6, aperto: 0 });
   else if (slide.layout === "capa" || slide.layout === "topo") Object.assign(titulo, { corpo: corpo * 1.12, linha: corpo * 1.18 });
-  const sub: Item = { texto: slide.sub, peso: 300, corpo: 40, linha: 57, cor: tinta, alfa: 0.84 };
-  const botao: Item = { texto: slide.cta, peso: 700, corpo: 34, linha: 40, cor: tinta, botao: true };
+  const sub: Item = { chave: "sub", texto: slide.sub, peso: 300, corpo: 40, linha: 57, cor: tinta, alfa: 0.84 };
+  const botao: Item = { chave: "cta", texto: slide.cta, peso: 700, corpo: 34, linha: 40, cor: tinta, botao: true };
   const areaTopo = f.topo + 120;
   const areaBase = H - f.base - 90;
   const toda = { topo: areaTopo, base: areaBase };
@@ -776,4 +800,5 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
     ctx.fillText("Feito com CazaTech Studio", 0, 0);
     ctx.restore();
   }
+  return caixas;
 }

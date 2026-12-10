@@ -169,6 +169,10 @@ await teste("camadas: só tipos, cores, fontes e tamanhos previstos", async () =
   for (const ruim of [{ fonteDestaque: "x" }, { textura: "url(x)" }, { focoDoFundo: 999 }, { cabecalho: { ...capa.cabecalho, estilo: "x" } }, { gigante: { ...capa.gigante, cor: "url(x)" } }, { gigante: { ...capa.gigante, fonte: "x" } }]) {
     assert.equal((await criar(ruim)).status, 400, JSON.stringify(ruim));
   }
+  assert.equal((await criar({ ajustes: { titulo: { x: 40, y: -120, escala: 130 } }, camadas: [{ ...camada, travada: true }] })).status, 200);
+  for (const ruim of [{ ajustes: { rodape: { x: 0, y: 0 } } }, { ajustes: { titulo: { x: 99999, y: 0 } } }, { ajustes: { titulo: { x: 0, y: 0, css: "a" } } }, { camadas: [{ ...camada, travada: "sim" }] }]) {
+    assert.equal((await criar(ruim)).status, 400, JSON.stringify(ruim));
+  }
   for (const ruim of [{ imagem: "exemplo:../../.env.server" }, { imagem: "https://mal.test/x.png" }, { imagem: "data:image/svg+xml,<svg/>" }, { filtro: "url(x)" }, { zoom: 99999 }, { foco: { x: 50, y: 50, z: 1 } }]) {
     assert.equal((await criar({ camadas: [{ ...moldura, ...ruim }] })).status, 400, JSON.stringify(ruim));
   }
