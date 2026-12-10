@@ -4,18 +4,19 @@ Gerador de carrosséis para Instagram e LinkedIn, em português. Escolha o ramo,
 
 > Projeto em construção, aberto para testes. Encontrou um problema ou sentiu falta de algo? [Abra uma issue](../../issues).
 
-![Quatro modelos de alto impacto com cinco slides cada](docs/imagens/modelos.jpg)
+![Estilos editorial, brutalismo e colagem retrô, quatro slides de cada](docs/imagens/modelos.jpg)
 
 ## O que já dá para fazer
 
 - **Minha marca:** nome, @, cor, fonte e logo, aplicados a todos os carrosséis.
+- **Estilos:** Editorial, Brutalismo, Colagem retrô e Minimalista premium, com 7 slides e 2 paletas cada. Dá para trocar o estilo de um carrossel pronto sem perder os textos.
 - **Modelos de alto impacto:** Impacto, Objeto em destaque, Tecnologia e Produto, na cor da sua marca.
 - **Modelos de texto:** 10 tipos (lista de dicas, passo a passo, mito ou verdade, antes e depois, erros comuns, citação, storytelling, perguntas frequentes, comparativo e bastidores) e modelos por ramo.
 - **Editor:** camadas livres de texto, foto, etiquetas e formas; 69 objetos 3D em 4 acabamentos, com busca em português e pintura na cor da marca; fundos com luz e granulado; sombra, véu, cabeçalho, rodapé, desfazer e refazer.
 - **Destaques:** escreva `*assim*` para pintar uma palavra, ou coloque uma palavra gigante atrás de tudo.
 - **Fotos recortadas:** envie um PNG com fundo transparente; a sombra e o brilho seguem o contorno.
 - **Formatos:** 4:5, 1:1, 9:16 e PDF para LinkedIn.
-- **Calendário:** "Gerar mês" com pautas de 6 ramos, arrastar para mudar o dia, status e legenda de cada post.
+- **Calendário:** "Gerar mês" com pautas de 6 ramos e o estilo que você escolher, arrastar para mudar o dia, status e legenda de cada post.
 - **Download:** PNG por slide, ZIP do carrossel, PDF e ZIP do mês inteiro com as legendas.
 
 | Editor | Calendário |
@@ -109,7 +110,7 @@ LOG_SERVIDOR=/tmp/studio.log node tests/seguranca.mjs
 - [x] Fundos com luz e granulado, enfeites e cabeçalho fixo
 - [x] Modelos de alto impacto (impacto, objeto, tecnologia, produto)
 - [x] Biblioteca de elementos 3D ([créditos](CREDITOS.md))
-- [ ] Estilos editorial, brutalismo, colagem e minimalista
+- [x] Estilos editorial, brutalismo, colagem retrô e minimalista premium
 - [ ] Instalação de um clique, só com Docker
 - [ ] Alinhar e selecionar várias camadas, recortar, filtros e remover fundo
 - [ ] IA com chave própria (Gemini, OpenAI e Anthropic)
