@@ -8,7 +8,7 @@ import { enviarImagem } from "./imagens";
 import { Chave, Deslizante } from "./ui";
 
 const NOMES_DE_FUNDO = { noite: "Noite com luz", papel: "Claro suave", liso: "Liso", cor: "Cor da marca", gradiente: "Gradiente", manchas: "Manchas", aneis: "Anéis", imagem: "Minha imagem" };
-const NOMES_DE_LAYOUT = { topo: "Texto em cima", base: "Texto embaixo", centro: "Centralizado", destaque: "Título grande", numero: "Número em destaque", citacao: "Citação", dividido: "Dividido em dois" };
+const NOMES_DE_LAYOUT = { capa: "Centralizado em cima", topo: "Texto em cima", base: "Texto embaixo", centro: "Centralizado", destaque: "Título grande", numero: "Número em destaque", citacao: "Citação", dividido: "Dividido em dois" };
 const CAMPOS = [
   { chave: "chamada", rotulo: "Chamada", max: 60, linhas: 1 },
   { chave: "titulo", rotulo: "Título", max: 140, linhas: 3 },
@@ -139,10 +139,10 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
 
   // A caixa nasce na proporção da imagem, para o recorte não ser cortado.
   function adicionarFoto(imagem: string, largura: number, altura: number) {
-    const k = Math.min(760 / largura, 800 / altura);
+    const k = Math.min(720 / largura, 660 / altura);
     const w = Math.round(largura * k);
     const h = Math.round(altura * k);
-    adicionar({ ...base(), tipo: "foto", imagem, w, h, x: Math.round((1080 - w) / 2), y: Math.max(200, 1250 - h), raio: 0 });
+    adicionar({ ...base(), tipo: "foto", imagem, w, h, x: Math.round((1080 - w) / 2), y: 1220 - h, raio: 0 });
   }
   function reusar(i: ImagemSalva) {
     const img = new Image();
