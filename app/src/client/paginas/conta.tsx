@@ -3,6 +3,7 @@ import { logout } from "wasp/client/auth";
 import { Link, routes } from "wasp/client/router";
 import { VERSAO_ABERTA } from "../../studio/opcoes";
 import { emailDe } from "../Casca";
+import { ConfigurarIa } from "../ia";
 import { Pagina, Vazio } from "../pecas";
 
 export function ContaPage({ user }: { user: AuthUser }) {
@@ -23,6 +24,7 @@ export function ContaPage({ user }: { user: AuthUser }) {
           <button type="button" className="btn btn-secundaria" onClick={() => logout()}>Sair</button>
         </div>
       </div>
+      <ConfigurarIa />
     </Pagina>
   );
 }

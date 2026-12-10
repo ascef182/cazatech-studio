@@ -4,6 +4,7 @@ import { criarCarrossel, getMinhaMarca, useQuery } from "wasp/client/operations"
 import { routes } from "wasp/client/router";
 import { ESTILOS, type Estilo } from "../../studio/estilos";
 import { NICHOS, slidesDoModelo, TIPOS, type Modelo } from "../../studio/modelos";
+import { CriarComIa } from "../ia";
 import { useImagens } from "../imagens";
 import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Tela } from "../pecas";
 
@@ -46,6 +47,7 @@ export function CriarPage() {
       }
     >
       {aviso && <p className="text-erro text-sm" role="alert">{aviso}</p>}
+      <CriarComIa brandId={marca.data?.id} />
       <div className="grid gap-4 xl:grid-cols-2">
         {modelos.map((m) => {
           const slides = slidesDe(m);

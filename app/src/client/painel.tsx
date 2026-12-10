@@ -5,9 +5,10 @@ import { apagarImagem } from "wasp/client/operations";
 import { ELEMENTOS, type Acabamento, type Elemento } from "../studio/elementos";
 import { fotoPronta } from "../studio/fotos";
 import { type ImagemSalva } from "../studio/operations";
-import { BOTOES, FONTES, FORMAS, FUNDOS, LAYOUTS, MAXIMO_DE_CAMADAS, NOMES_DE_FONTE, PECAS, type Camada, type DadosDaMarca, type Fonte, type Imagens, type Slide } from "../studio/opcoes";
+import { BOTOES, FONTES, FORMAS, FUNDOS, LAYOUTS, MAXIMO_DE_CAMADAS, NOMES_DE_FONTE, PECAS, type Camada, type DadosDaMarca, type Fonte, type Formato, type Imagens, type Slide } from "../studio/opcoes";
 import { emOrdem, reordenar, type Ordem } from "../studio/ordem";
 import { Galeria } from "./galeria";
+import { FotoComIa } from "./ia";
 import { enviarImagem } from "./imagens";
 import { Chave, Deslizante } from "./ui";
 
@@ -188,7 +189,7 @@ const NOMES_DE_CAMADA = { texto: "Texto", foto: "Foto", forma: "Forma", elemento
 
 type ReceberFoto = (arquivo: Blob | HTMLImageElement, alvo: string | null, cortar?: boolean) => void;
 
-export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar, aoErrar, receberFoto, imagens }: { slide: Slide; marca: DadosDaMarca; fotos: ImagemSalva[]; selecionada: string | null; selecionar: (id: string | null) => void; mudar: Mudar; aoErrar: (m: string) => void; receberFoto: ReceberFoto; imagens: Imagens }) {
+export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar, aoErrar, receberFoto, imagens, formato }: { formato: Formato; slide: Slide; marca: DadosDaMarca; fotos: ImagemSalva[]; selecionada: string | null; selecionar: (id: string | null) => void; mudar: Mudar; aoErrar: (m: string) => void; receberFoto: ReceberFoto; imagens: Imagens }) {
   const camadas = slide.camadas ?? [];
   const atual = camadas.find((c) => c.id === selecionada);
   const cheio = camadas.length >= MAXIMO_DE_CAMADAS;
@@ -245,6 +246,14 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
         <Box size={16} aria-hidden="true" />Elemento 3D
       </button>
       <Galeria aberta={!!galeria} aoFechar={() => setGaleria(null)} aoEscolher={escolher} />
+      <FotoComIa
+        key={atual?.tipo === "foto" ? atual.id : "nova"}
+        formato={formato}
+        recorte={atual?.tipo === "foto" && !!atual.recorte}
+        rotulo={atual?.tipo === "foto" ? "Trocar esta foto por uma criada pela IA" : "Descreva uma foto para a IA criar"}
+        aoReceber={(arquivo) => receberFoto(arquivo, atual?.tipo === "foto" ? atual.id : null)}
+        aoErrar={aoErrar}
+      />
       <Arquivo rotulo="Minha foto sem fundo" desligado={cheio} aoEscolher={(arquivo) => receberFoto(arquivo, null, true)}>
         <UserRound size={16} aria-hidden="true" />
       </Arquivo>
