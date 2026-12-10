@@ -15,6 +15,7 @@ Gerador de carrosséis para Instagram e LinkedIn, em português. Escolha o ramo,
 - **Modelos de alto impacto:** Impacto, Objeto em destaque, Tecnologia e Produto, na cor da sua marca.
 - **Modelos de texto:** 10 tipos (lista de dicas, passo a passo, mito ou verdade, antes e depois, erros comuns, citação, storytelling, perguntas frequentes, comparativo e bastidores) e modelos por ramo.
 - **Editor:** camadas livres de texto, foto, etiquetas e formas; 69 objetos 3D em 4 acabamentos, com busca em português e pintura na cor da marca; fundos com luz e granulado; sombra, véu, cabeçalho, rodapé, desfazer e refazer.
+- **Mexer como no Canva:** arraste, gire e redimensione objetos e fotos; arraste também a chamada, o título, o apoio, o botão e a palavra gigante. O botão direito (ou Control + clique no Mac) traz para frente, envia para trás, duplica, copia, cola, centraliza, trava e apaga.
 - **Destaques:** escreva `*assim*` para pintar uma palavra, ou coloque uma palavra gigante atrás de tudo.
 - **Sua foto no design:** arraste para cima do slide ou dê dois cliques na foto de exemplo. Aproxime, enquadre e deixe em preto e branco.
 - **Remover o fundo:** acontece no seu computador; a foto não é enviada a nenhum serviço. Funciona melhor com pessoas.
@@ -25,6 +26,19 @@ Gerador de carrosséis para Instagram e LinkedIn, em português. Escolha o ramo,
 | Editor | Calendário |
 |---|---|
 | ![Editor com camadas](docs/imagens/editor.jpg) | ![Calendário do mês](docs/imagens/calendario.jpg) |
+
+## Atalhos do editor
+
+| Ação | Atalho |
+|---|---|
+| Menu de opções | botão direito, ou Control + clique no Mac |
+| Mover | setas (com Shift, passos maiores) |
+| Copiar, colar, duplicar | ⌘ ou Ctrl com C, V e D |
+| Avançar ou recuar uma camada | ⌘ ou Ctrl com ] e [ |
+| Apagar | Delete |
+| Desfazer e refazer | ⌘ ou Ctrl com Z (Shift refaz) |
+| Editar um texto do modelo | dois cliques |
+| Trocar uma foto | dois cliques nela |
 
 ## Instalar e rodar
 
@@ -117,7 +131,8 @@ LOG_SERVIDOR=/tmp/studio.log node tests/seguranca.mjs
 - [ ] Instalação de um clique, só com Docker
 - [x] Colocar a própria foto no design, enquadrar e remover o fundo
 - [x] Estilos para criadores e modelos para clínicas e imobiliárias
-- [ ] Alinhar e selecionar várias camadas
+- [x] Menu de camadas no botão direito, textos arrastáveis, giro, copiar, colar e travar
+- [ ] Selecionar várias camadas de uma vez
 - [ ] IA com chave própria (Gemini, OpenAI e Anthropic)
 - [ ] Roteiros de vídeo
 
