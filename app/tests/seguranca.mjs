@@ -220,6 +220,25 @@ await teste("imagem é privada: outro usuário não vê, não apaga e não usa c
   assert.equal((await op("get-minha-marca", null, a.sessao)).dados.json.logoId, null);
 });
 
+await teste("IA: exige sessão, chave bem formada e não vaza nada", async () => {
+  for (const nome of ["get-ia", "salvar-chave-ia", "apagar-chave-ia", "gerar-carrossel-ia", "gerar-imagem-ia"]) {
+    assert.equal((await op(nome, {})).status, 401, nome);
+  }
+  const base = { provedor: "gemini", modeloTexto: "", modeloImagem: "" };
+  for (const ruim of [
+    { ...base, chave: "curta" },
+    { ...base, chave: `${"a".repeat(30)}\r\nx-outro: 1` },
+    { ...base, chave: "a".repeat(30), provedor: "http://interno" },
+    { ...base, chave: "a".repeat(30), modeloTexto: "../x?y=1" },
+    { ...base, chave: "a".repeat(30), userId: "outro" },
+  ]) assert.equal((await op("salvar-chave-ia", ruim, a.sessao)).status, 400);
+  assert.equal((await op("get-ia", null, a.sessao)).dados.json ?? null, null);
+  const semChave = await op("gerar-carrossel-ia", { tema: "um tema", quantos: 5 }, a.sessao);
+  assert.equal(semChave.status, 400, "sem chave guardada não gera");
+  assert.equal((await op("gerar-imagem-ia", { descricao: "uma casa", formato: "retrato", recorte: false }, a.sessao)).status, 400);
+  assert.equal((await op("apagar-chave-ia", null, a.sessao)).status, 404);
+});
+
 await teste("CORS libera somente o endereço do app", async () => {
   for (const origem of ["https://site-malicioso.test", "http://localhost:9999", "null"]) {
     const r = await fetch(`${API}/operations/listar-carrosseis`, { method: "OPTIONS", headers: { origin: origem, "access-control-request-method": "POST" } });

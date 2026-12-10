@@ -8,6 +8,7 @@ import { configurarMiddleware, configurarServidor } from "./src/server/seguranca
 
 import { authConfig, authSpec } from "./src/auth/auth.wasp";
 import { studioSpec } from "./src/studio/studio.wasp";
+import { iaSpec } from "./src/studio/ia/ia.wasp";
 
 export default app({
   name: "CazaTechStudio",
@@ -37,5 +38,6 @@ export default app({
     route("NotFoundRoute", "*", page(NotFoundPage)),
     authSpec,
     studioSpec,
+    iaSpec,
   ],
 });

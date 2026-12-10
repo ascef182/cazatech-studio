@@ -40,6 +40,8 @@ services:
       DATABASE_URL: postgresql://studio:${SENHA_DO_BANCO}@banco:5432/studio
       JWT_SECRET: ${SEGREDO_DE_SESSAO:?rode o arquivo "Abrir" desta pasta}
       WASP_WEB_CLIENT_URL: http://localhost:4600
+      # Cifra a chave de IA que a pessoa quiser usar.
+      SEGREDO_DAS_CHAVES: ${SEGREDO_DE_SESSAO}
       WASP_SERVER_URL: http://localhost:4601
       SMTP_HOST: correio
       SMTP_PORT: "1025"

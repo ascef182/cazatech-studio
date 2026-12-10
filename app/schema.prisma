@@ -14,6 +14,7 @@ model User {
   brands    Brand[]
   carousels Carousel[]
   images    Image[]
+  chaveIA   ChaveIA?
 }
 
 model Brand {
@@ -65,4 +66,16 @@ model Image {
   data      Bytes
 
   @@index([userId])
+}
+
+// Chave de IA da própria pessoa, cifrada pelo servidor (src/studio/ia/cofre.ts).
+model ChaveIA {
+  userId       String   @id
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updatedAt    DateTime @updatedAt
+  provider     String
+  cofre        String
+  final        String
+  modeloTexto  String   @default("")
+  modeloImagem String   @default("")
 }

@@ -41,6 +41,9 @@ const ehCarrossel = (url: string) => /^\/operations\/(criar-carrossel|atualizar-
 const jsonDeCarrossel = express.json({ limit: "500kb" });
 const limiteDeEnvio = rateLimit({ ...comum, windowMs: QUINZE_MINUTOS, limit: 40, skip: (req) => !ehEnvioDeImagem(req.originalUrl) });
 
+// Cada geração custa dinheiro na conta da pessoa: segura um laço ou um abuso.
+const limiteDeIa = rateLimit({ ...comum, windowMs: QUINZE_MINUTOS, limit: 60, skip: (req) => !/^\/operations\/(gerar-carrossel-ia|gerar-imagem-ia|salvar-chave-ia)$/.test(req.originalUrl.split("?")[0]) });
+
 export const configurarMiddleware: MiddlewareConfigFn = (middleware) => {
   // O Wasp libera qualquer origem em desenvolvimento; aqui vale só o endereço do app.
   middleware.set("cors", cors({ origin: new URL(config.frontendUrl).origin }));
@@ -49,6 +52,7 @@ export const configurarMiddleware: MiddlewareConfigFn = (middleware) => {
   middleware.set("express.json", (req, res, next) => (ehEnvioDeImagem(req.originalUrl) ? jsonDeImagem : ehCarrossel(req.originalUrl) ? jsonDeCarrossel : jsonPadrao)(req, res, next));
   middleware.set("limiteGeral", geral);
   middleware.set("limiteDeEnvio", limiteDeEnvio);
+  middleware.set("limiteDeIa", limiteDeIa);
   middleware.set("limitePorIp", porIp);
   middleware.set("limitePorEmail", porEmail);
   return middleware;
