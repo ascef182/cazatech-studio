@@ -1,7 +1,25 @@
 // Usado pelo servidor (validação) e pelo navegador (desenho).
 export const FUNDOS = ["liso", "cor", "gradiente", "manchas", "aneis", "imagem"] as const;
 export const LAYOUTS = ["base", "centro", "destaque", "numero", "citacao", "dividido"] as const;
-export const FONTES = { moderna: "Satoshi", elegante: "Fraunces", amigavel: "Nunito" } as const;
+export const FONTES = {
+  moderna: "Satoshi",
+  elegante: "Fraunces",
+  amigavel: "Nunito",
+  geometrica: "Montserrat",
+  editorial: "Playfair Display",
+  impacto: "Bebas Neue",
+  manuscrita: "Caveat",
+} as const;
+export const NOMES_DE_FONTE: Record<keyof typeof FONTES, string> = {
+  moderna: "Moderna",
+  elegante: "Elegante",
+  amigavel: "Amigável",
+  geometrica: "Geométrica",
+  editorial: "Editorial",
+  impacto: "Impacto",
+  manuscrita: "Manuscrita",
+};
+export const MAXIMO_DE_CAMADAS = 12;
 export const MAXIMO_DE_IMAGENS = 12;
 export const MAXIMO_DE_BYTES_DA_IMAGEM = 340_000;
 export const FORMATOS = {
@@ -20,6 +38,37 @@ export type Slide = {
   fundo: (typeof FUNDOS)[number];
   layout: (typeof LAYOUTS)[number];
   imagem?: string;
+  veu?: number;
+  sombraTexto?: boolean;
+  fonteTitulo?: Fonte;
+  corTexto?: string;
+  rodape?: { mostrar: boolean; texto: string };
+  camadas?: Camada[];
 };
+
+export type Fonte = keyof typeof FONTES;
+type Base = {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  giro: number;
+  opacidade: number;
+  sombra: number;
+  atras: boolean;
+};
+export type CamadaDeTexto = Base & {
+  tipo: "texto";
+  texto: string;
+  fonte: Fonte;
+  tamanho: number;
+  peso: 300 | 500 | 700;
+  cor: string;
+  alinhar: "left" | "center" | "right";
+};
+export type CamadaDeFoto = Base & { tipo: "foto"; imagem: string; raio: number };
+export type CamadaDeForma = Base & { tipo: "forma"; forma: "retangulo" | "elipse"; cor: string; raio: number };
+export type Camada = CamadaDeTexto | CamadaDeFoto | CamadaDeForma;
 export type DadosDaMarca = { name: string; handle: string; color: string; theme: string; font: string; logoId: string | null };
 export type Imagens = Map<string, HTMLImageElement>;

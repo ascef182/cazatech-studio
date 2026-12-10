@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { FONTES, FUNDOS, LAYOUTS, MAXIMO_DE_BYTES_DA_IMAGEM } from "./opcoes";
+import { FONTES, FUNDOS, LAYOUTS, MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_CAMADAS } from "./opcoes";
 
 const texto = (max: number) => z.string().trim().max(max);
 export const id = z.string().uuid();
@@ -17,12 +17,32 @@ export const marcaSchema = z.strictObject({
 
 // Só PNG, JPEG e WebP em base64. SVG fica de fora porque pode carregar script.
 export const imagemSchema = z.strictObject({
-  kind: z.enum(["logo", "fundo"]),
+  kind: z.enum(["logo", "fundo", "foto"]),
   dataUrl: z
     .string()
     .max(Math.ceil((MAXIMO_DE_BYTES_DA_IMAGEM * 4) / 3) + 40)
     .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/),
 });
+
+const cor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const fonte = z.enum(Object.keys(FONTES) as [keyof typeof FONTES]);
+const entre = (min: number, max: number) => z.number().min(min).max(max);
+const base = {
+  id,
+  x: entre(-1080, 2160),
+  y: entre(-1920, 3840),
+  w: entre(10, 2160),
+  h: entre(10, 3840),
+  giro: entre(-180, 180),
+  opacidade: entre(0, 100),
+  sombra: entre(0, 100),
+  atras: z.boolean(),
+};
+const camadaSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({ ...base, tipo: z.literal("texto"), texto: texto(280), fonte, tamanho: entre(12, 320), peso: z.union([z.literal(300), z.literal(500), z.literal(700)]), cor, alinhar: z.enum(["left", "center", "right"]) }),
+  z.strictObject({ ...base, tipo: z.literal("foto"), imagem: id, raio: entre(0, 1080) }),
+  z.strictObject({ ...base, tipo: z.literal("forma"), forma: z.enum(["retangulo", "elipse"]), cor, raio: entre(0, 1080) }),
+]);
 
 const slideSchema = z.strictObject({
   chamada: texto(60),
@@ -33,6 +53,12 @@ const slideSchema = z.strictObject({
   fundo: z.enum(FUNDOS).default("liso"),
   layout: z.enum(LAYOUTS).default("base"),
   imagem: id.optional(),
+  veu: entre(0, 90).optional(),
+  sombraTexto: z.boolean().optional(),
+  fonteTitulo: fonte.optional(),
+  corTexto: cor.optional(),
+  rodape: z.strictObject({ mostrar: z.boolean(), texto: texto(60) }).optional(),
+  camadas: z.array(camadaSchema).max(MAXIMO_DE_CAMADAS).optional(),
 });
 
 const campos = {
@@ -40,9 +66,16 @@ const campos = {
   format: z.enum(["retrato", "quadrado", "stories", "linkedin"]),
   status: z.enum(["rascunho", "pronto", "postado"]),
   date: z.iso.date().nullable(),
+  caption: texto(2200).default(""),
   slides: z.array(slideSchema).min(1).max(12),
 };
 
 export const novoCarrosselSchema = z.strictObject({ brandId: id, ...campos });
 export const edicaoCarrosselSchema = z.strictObject({ id, ...campos });
 export const porIdSchema = z.strictObject({ id });
+
+export const moverSchema = z.strictObject({ id, date: z.iso.date().nullable() });
+export const gerarMesSchema = z.strictObject({
+  brandId: id,
+  posts: z.array(z.strictObject({ title: campos.title, date: z.iso.date(), caption: texto(2200), slides: campos.slides })).min(1).max(31),
+});
