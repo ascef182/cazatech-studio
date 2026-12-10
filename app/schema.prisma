@@ -49,6 +49,7 @@ model Carousel {
   format    String    @default("retrato")
   status    String    @default("rascunho")
   date      DateTime? @db.Date
+  caption   String    @default("")
   slides    Json
 
   @@index([userId, date])

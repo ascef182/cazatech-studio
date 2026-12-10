@@ -36,6 +36,9 @@ const geral = rateLimit({ ...comum, windowMs: 60 * 1000, limit: 300 });
 const ehEnvioDeImagem = (url: string) => url.split("?")[0] === "/operations/salvar-imagem";
 const jsonPadrao = express.json();
 const jsonDeImagem = express.json({ limit: "600kb" });
+// Um carrossel cheio de camadas, ou um mês inteiro, passa de 100 KB.
+const ehCarrossel = (url: string) => /^\/operations\/(criar-carrossel|atualizar-carrossel|gerar-mes)$/.test(url.split("?")[0]);
+const jsonDeCarrossel = express.json({ limit: "300kb" });
 const limiteDeEnvio = rateLimit({ ...comum, windowMs: QUINZE_MINUTOS, limit: 40, skip: (req) => !ehEnvioDeImagem(req.originalUrl) });
 
 export const configurarMiddleware: MiddlewareConfigFn = (middleware) => {
@@ -43,7 +46,7 @@ export const configurarMiddleware: MiddlewareConfigFn = (middleware) => {
   middleware.set("cors", cors({ origin: new URL(config.frontendUrl).origin }));
   // O app só fala JSON: formulários de outros sites não são interpretados.
   middleware.delete("express.urlencoded");
-  middleware.set("express.json", (req, res, next) => (ehEnvioDeImagem(req.originalUrl) ? jsonDeImagem : jsonPadrao)(req, res, next));
+  middleware.set("express.json", (req, res, next) => (ehEnvioDeImagem(req.originalUrl) ? jsonDeImagem : ehCarrossel(req.originalUrl) ? jsonDeCarrossel : jsonPadrao)(req, res, next));
   middleware.set("limiteGeral", geral);
   middleware.set("limiteDeEnvio", limiteDeEnvio);
   middleware.set("limitePorIp", porIp);

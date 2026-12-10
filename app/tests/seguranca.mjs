@@ -72,7 +72,7 @@ await teste("cadastro, confirmação obrigatória e login", async () => {
 if (!a || !b) process.exit(1);
 
 await teste("toda operação exige login", async () => {
-  for (const nome of ["get-minha-marca", "salvar-marca", "listar-carrosseis", "obter-carrossel", "criar-carrossel", "atualizar-carrossel", "apagar-carrossel", "listar-imagens", "salvar-imagem", "apagar-imagem"]) {
+  for (const nome of ["get-minha-marca", "salvar-marca", "listar-carrosseis", "obter-carrossel", "criar-carrossel", "atualizar-carrossel", "apagar-carrossel", "listar-imagens", "salvar-imagem", "apagar-imagem", "mover-carrossel", "gerar-mes"]) {
     assert.equal((await op(nome, {})).status, 401, nome);
     assert.equal((await op(nome, {}, "sessao-inventada")).status, 401, `${nome} com sessão falsa`);
   }
@@ -128,6 +128,40 @@ await teste("fundo e layout só aceitam valores da lista", async () => {
     const r = await op("criar-carrossel", { ...base, slides: [{ ...slide, ...extra }] }, a.sessao);
     assert.equal(r.status, 400, JSON.stringify(extra));
   }
+});
+
+await teste("calendário: outro usuário não move nem gera posts na marca alheia", async () => {
+  const post = { title: "x", date: "2026-12-22", caption: "", slides: [slide] };
+  assert.equal((await op("mover-carrossel", { id: carrosselA.id, date: null }, b.sessao)).status, 404);
+  assert.equal((await op("gerar-mes", { brandId: marcaA.id, posts: [post] }, b.sessao)).status, 404);
+  assert.equal((await op("gerar-mes", { brandId: marcaA.id, posts: [post], userId: "x" }, a.sessao)).status, 400);
+  assert.equal((await op("gerar-mes", { brandId: marcaA.id, posts: Array(32).fill(post) }, a.sessao)).status, 400);
+  assert.equal((await op("mover-carrossel", { id: carrosselA.id, date: "2026-02-31" }, a.sessao)).status, 400);
+  assert.equal((await op("gerar-mes", { brandId: marcaA.id, posts: [post] }, a.sessao)).dados.json, 1);
+  assert.equal((await op("mover-carrossel", { id: carrosselA.id, date: "2026-12-23" }, a.sessao)).status, 200);
+});
+
+await teste("camadas: só tipos, cores, fontes e tamanhos previstos", async () => {
+  const base = { brandId: marcaA.id, title: "x", format: "retrato", status: "rascunho", date: null };
+  const camada = { id: crypto.randomUUID(), tipo: "texto", x: 10, y: 10, w: 500, h: 100, giro: 0, opacidade: 100, sombra: 0, atras: false, texto: "oi", fonte: "moderna", tamanho: 64, peso: 700, cor: "#000000", alinhar: "left" };
+  const criar = (slideExtra) => op("criar-carrossel", { ...base, slides: [{ ...slide, ...slideExtra }] }, a.sessao);
+  assert.equal((await criar({ camadas: [camada] })).status, 200);
+  const ruins = [
+    { camadas: [{ ...camada, tipo: "html" }] },
+    { camadas: [{ ...camada, cor: "url(https://mal.test)" }] },
+    { camadas: [{ ...camada, fonte: "https://mal.test/fonte" }] },
+    { camadas: [{ ...camada, tamanho: 99999 }] },
+    { camadas: [{ ...camada, onload: "alert(1)" }] },
+    { camadas: Array(13).fill(camada) },
+    { camadas: [{ id: camada.id, tipo: "foto", x: 0, y: 0, w: 10, h: 10, giro: 0, opacidade: 100, sombra: 0, atras: false, raio: 0, imagem: "https://mal.test/x.png" }] },
+    { corTexto: "red" },
+    { veu: 500 },
+    { rodape: { mostrar: true, texto: "x".repeat(61) } },
+  ];
+  for (const extra of ruins) assert.equal((await criar(extra)).status, 400, JSON.stringify(extra).slice(0, 80));
+  // Carrossel no tamanho máximo ainda cabe no limite do servidor.
+  const cheio = { ...slide, camadas: Array(12).fill({ ...camada, texto: "ç".repeat(280) }) };
+  assert.equal((await op("criar-carrossel", { ...base, slides: Array(12).fill(cheio) }, a.sessao)).status, 200);
 });
 
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";

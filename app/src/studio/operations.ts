@@ -5,16 +5,18 @@ import {
   type ApagarImagem,
   type AtualizarCarrossel,
   type CriarCarrossel,
+  type GerarMes,
   type GetMinhaMarca,
   type ListarCarrosseis,
   type ListarImagens,
+  type MoverCarrossel,
   type ObterCarrossel,
   type SalvarImagem,
   type SalvarMarca,
 } from "wasp/server/operations";
 import type * as z from "zod";
 import { exigirUsuario, naoEncontrado, validar } from "./dono";
-import { edicaoCarrosselSchema, imagemSchema, marcaSchema, novoCarrosselSchema, porIdSchema } from "./esquemas";
+import { edicaoCarrosselSchema, gerarMesSchema, imagemSchema, marcaSchema, moverSchema, novoCarrosselSchema, porIdSchema } from "./esquemas";
 import { MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_IMAGENS } from "./opcoes";
 
 // Os tipos descrevem o que o app envia; quem garante é `validar`, no servidor.
@@ -113,4 +115,24 @@ export const apagarImagem: ApagarImagem<PorId, void> = async (args, context) => 
   const { count } = await context.entities.Image.deleteMany({ where: { id, userId } });
   if (!count) naoEncontrado();
   await context.entities.Brand.updateMany({ where: { userId, logoId: id }, data: { logoId: null } });
+};
+
+export const moverCarrossel: MoverCarrossel<z.infer<typeof moverSchema>, void> = async (args, context) => {
+  const userId = exigirUsuario(context);
+  const { id, date } = validar(moverSchema, args);
+  const { count } = await context.entities.Carousel.updateMany({ where: { id, userId }, data: { date: paraData(date) } });
+  if (!count) naoEncontrado();
+};
+
+export const gerarMes: GerarMes<z.infer<typeof gerarMesSchema>, number> = async (args, context) => {
+  const userId = exigirUsuario(context);
+  const { brandId, posts } = validar(gerarMesSchema, args);
+  if (!(await context.entities.Brand.findFirst({ where: { id: brandId, userId } }))) naoEncontrado();
+  if ((await context.entities.Carousel.count({ where: { userId } })) + posts.length > MAXIMO_DE_CARROSSEIS) {
+    throw new HttpError(403, "Limite de carrosséis atingido.");
+  }
+  const { count } = await context.entities.Carousel.createMany({
+    data: posts.map(({ date, ...post }) => ({ ...post, date: paraData(date), brandId, userId })),
+  });
+  return count;
 };
