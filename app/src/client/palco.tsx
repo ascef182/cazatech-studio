@@ -5,7 +5,7 @@ import { FORMATOS, type Camada, type Slide } from "../studio/opcoes";
 import { Tela } from "./pecas";
 
 const IMA = 14;
-const NOMES = { texto: "Texto", foto: "Foto", forma: "Forma", elemento: "Elemento 3D" };
+const NOMES = { texto: "Texto", foto: "Foto", forma: "Forma", elemento: "Elemento 3D", peca: "Peça" };
 
 type Props = Opcoes & {
   slide: Slide;

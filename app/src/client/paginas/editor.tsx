@@ -198,7 +198,7 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
   }
 
   const aplicarATodos = () =>
-    mudarSlides((s) => s.map(({ ...x }) => ({ ...x, fundo: slide.fundo, imagem: slide.imagem, veu: slide.veu, fonteTitulo: slide.fonteTitulo, corTexto: slide.corTexto, sombraTexto: slide.sombraTexto, caixaAlta: slide.caixaAlta, granulado: slide.granulado, cabecalho: slide.cabecalho, rodape: slide.rodape, corFundo: slide.corFundo, fonteTexto: slide.fonteTexto, pesoTitulo: slide.pesoTitulo, italico: slide.italico, marcaTexto: slide.marcaTexto, botao: slide.botao, moldura: slide.moldura })));
+    mudarSlides((s) => s.map(({ ...x }) => ({ ...x, fundo: slide.fundo, imagem: slide.imagem, veu: slide.veu, fonteTitulo: slide.fonteTitulo, corTexto: slide.corTexto, sombraTexto: slide.sombraTexto, caixaAlta: slide.caixaAlta, granulado: slide.granulado, cabecalho: slide.cabecalho, rodape: slide.rodape, corFundo: slide.corFundo, fonteTexto: slide.fonteTexto, pesoTitulo: slide.pesoTitulo, italico: slide.italico, marcaTexto: slide.marcaTexto, botao: slide.botao, moldura: slide.moldura, fonteDestaque: slide.fonteDestaque, textura: slide.textura })));
   function mudarFormato(novo: Formato) {
     mudarSlides((s) => adaptarAoFormato(s, formato, novo));
     setFormato(novo);

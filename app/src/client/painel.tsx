@@ -5,7 +5,7 @@ import { apagarImagem } from "wasp/client/operations";
 import { ELEMENTOS, type Acabamento, type Elemento } from "../studio/elementos";
 import { fotoPronta } from "../studio/fotos";
 import { type ImagemSalva } from "../studio/operations";
-import { BOTOES, FONTES, FORMAS, FUNDOS, LAYOUTS, MAXIMO_DE_CAMADAS, NOMES_DE_FONTE, type Camada, type DadosDaMarca, type Fonte, type Imagens, type Slide } from "../studio/opcoes";
+import { BOTOES, FONTES, FORMAS, FUNDOS, LAYOUTS, MAXIMO_DE_CAMADAS, NOMES_DE_FONTE, PECAS, type Camada, type DadosDaMarca, type Fonte, type Imagens, type Slide } from "../studio/opcoes";
 import { Galeria } from "./galeria";
 import { enviarImagem } from "./imagens";
 import { Chave, Deslizante } from "./ui";
@@ -13,7 +13,20 @@ import { Chave, Deslizante } from "./ui";
 const NOMES_DE_FUNDO = { noite: "Noite com luz", papel: "Claro suave", liso: "Liso", cor: "Cor da marca", gradiente: "Gradiente", manchas: "Manchas", aneis: "Anéis", imagem: "Minha imagem" };
 const NOMES_DE_LAYOUT = { capa: "Centralizado em cima", topo: "Texto em cima", base: "Texto embaixo", centro: "Centralizado", destaque: "Título grande", numero: "Número em destaque", citacao: "Citação", dividido: "Dividido em dois" };
 const NOMES_DE_BOTAO = { pilula: "Pílula", bloco: "Bloco com sombra", linha: "Só contorno" };
-const NOMES_DE_FORMA: Record<(typeof FORMAS)[number], string> = { retangulo: "Retângulo", elipse: "Círculo", brilho: "Estrela", anel: "Anel 3D", esfera: "Esfera 3D", arco: "Arco", fita: "Fita adesiva", rasgado: "Papel rasgado", seta: "Seta à mão", rabisco: "Rabisco" };
+const NOMES_DE_FORMA: Record<(typeof FORMAS)[number], string> = { retangulo: "Retângulo", elipse: "Círculo", brilho: "Estrela", anel: "Anel 3D", esfera: "Esfera 3D", arco: "Arco", fita: "Fita adesiva", rasgado: "Papel rasgado", seta: "Seta à mão", rabisco: "Rabisco", degrade: "Degradê" };
+const NOMES_DE_PECA: Record<(typeof PECAS)[number], string> = { notificacao: "Notificação", balao: "Balão de mensagem", selo: "Selo redondo", barra: "Barra de vidro", arraste: "Botão arraste", nota: "Bilhete", codigo: "Código de barras", celular: "Celular", notebook: "Notebook" };
+// Tamanho, texto e cor com que cada peça nasce.
+const PECA_NOVA: Record<(typeof PECAS)[number], [number, number, string, string]> = {
+  notificacao: [560, 110, "@cliente começou a seguir você\nagora", "marca"],
+  balao: [440, 100, "Mensagem\nQuanto custa?", "#25a35a"],
+  selo: [320, 320, "seu tempo de volta\nFEITO\nHOJE", "#c8f24e"],
+  barra: [888, 96, "Seu nome\nLink na bio\nSalve o post", "marca"],
+  arraste: [320, 62, "Arraste", "marca"],
+  nota: [240, 190, "Anota\nisso", "#f6e58d"],
+  codigo: [220, 100, "7 891234 567890", "#f4f2ec"],
+  celular: [420, 860, "Escreva aqui o que aparece na tela", "marca"],
+  notebook: [840, 560, "Escreva aqui o que aparece na tela", "marca"],
+};
 const CAMPOS = [
   { chave: "chamada", rotulo: "Chamada", max: 60, linhas: 1 },
   { chave: "titulo", rotulo: "Título", max: 140, linhas: 3 },
@@ -125,6 +138,8 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos, 
       <Deslizante rotulo="Escurecer o fundo" max={90} valor={slide.veu ?? (slide.fundo === "imagem" ? 55 : 0)} aoMudar={(veu) => mudar({ veu })} />
       <Escolha rotulo="Fonte do título" valor={slide.fonteTitulo ?? ""} opcoes={[["", "A da marca"], ...(Object.keys(FONTES) as Fonte[]).map((f) => [f, NOMES_DE_FONTE[f]] as [Fonte, string])]} aoMudar={(f) => mudar({ fonteTitulo: f || undefined })} />
       <Escolha rotulo="Fonte dos textos menores" valor={slide.fonteTexto ?? ""} opcoes={[["", "A da marca"], ...(Object.keys(FONTES) as Fonte[]).map((f) => [f, NOMES_DE_FONTE[f]] as [Fonte, string])]} aoMudar={(f) => mudar({ fonteTexto: f || undefined })} />
+      <Escolha rotulo="Fonte das palavras destacadas" valor={slide.fonteDestaque ?? ""} opcoes={[["", "A mesma do título"], ...(Object.keys(FONTES) as Fonte[]).map((f) => [f, NOMES_DE_FONTE[f]] as [Fonte, string])]} aoMudar={(f) => mudar({ fonteDestaque: f || undefined })} />
+      <Escolha rotulo="Textura do fundo" valor={slide.textura ?? ""} opcoes={[["", "Nenhuma"], ["amassado", "Papel amassado"], ["trama", "Trama fina"]]} aoMudar={(t) => mudar({ textura: t || undefined })} />
       <Chave rotulo="Título em itálico" ligada={!!slide.italico} aoMudar={(italico) => mudar({ italico })} />
       <Chave rotulo="Tarja nas palavras destacadas" ligada={!!slide.marcaTexto} aoMudar={(marcaTexto) => mudar({ marcaTexto })} />
       <Escolha rotulo="Estilo do botão" valor={slide.botao ?? "pilula"} opcoes={BOTOES.map((b) => [b, NOMES_DE_BOTAO[b]])} aoMudar={(botao) => mudar({ botao })} />
@@ -133,11 +148,12 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos, 
       <Cor rotulo={slide.corTexto ? "Cor do texto" : "Cor do texto (automática)"} valor={slide.corTexto ?? "#17141f"} aoMudar={(corTexto) => mudar({ corTexto })} />
       {slide.corTexto && <button type="button" className="btn btn-texto" onClick={() => mudar({ corTexto: undefined })}>Voltar à cor automática</button>}
       <Chave rotulo="Granulado no fundo" ligada={!!slide.granulado} aoMudar={(granulado) => mudar({ granulado })} />
-      <Chave rotulo="Número e assinatura no topo" ligada={!!slide.cabecalho?.mostrar} aoMudar={(mostrar) => mudar({ cabecalho: { mostrar, texto: slide.cabecalho?.texto ?? "" } })} />
+      <Chave rotulo="Cabeçalho no topo" ligada={!!slide.cabecalho?.mostrar} aoMudar={(mostrar) => mudar({ cabecalho: { mostrar, texto: slide.cabecalho?.texto ?? "", estilo: slide.cabecalho?.estilo } })} />
+      {slide.cabecalho?.mostrar && <Escolha rotulo="Desenho do cabeçalho" valor={slide.cabecalho.estilo ?? "numero"} opcoes={[["numero", "Número e assinatura"], ["tres", "Três pontas (separe com /)"], ["pilulas", "Pílulas (separe com /)"]]} aoMudar={(estilo) => mudar({ cabecalho: { ...slide.cabecalho!, estilo } })} />}
       {slide.cabecalho?.mostrar && (
         <label className="block">
           <span className="rotulo">Linha do topo</span>
-          <input className="campo" maxLength={60} placeholder="Ex.: Design, sites e automações" value={slide.cabecalho.texto} onChange={(e) => mudar({ cabecalho: { mostrar: true, texto: e.target.value } })} />
+          <input className="campo" maxLength={60} placeholder="Ex.: Design, sites e automações" value={slide.cabecalho.texto} onChange={(e) => mudar({ cabecalho: { ...slide.cabecalho!, texto: e.target.value } })} />
         </label>
       )}
       <Chave rotulo="Título em maiúsculas" ligada={!!slide.caixaAlta} aoMudar={(caixaAlta) => mudar({ caixaAlta })} />
@@ -145,7 +161,13 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos, 
         <span className="rotulo">Palavra gigante ao fundo</span>
         <input className="campo" maxLength={30} placeholder="Ex.: PSICO/LOGIA" value={slide.gigante?.texto ?? ""} onChange={(e) => mudar({ gigante: e.target.value ? { texto: e.target.value, contorno: slide.gigante?.contorno ?? false } : undefined })} />
       </label>
-      {slide.gigante && <Chave rotulo="Só o contorno" ligada={slide.gigante.contorno} aoMudar={(contorno) => mudar({ gigante: { ...slide.gigante!, contorno } })} />}
+      {slide.gigante && (
+        <>
+          <Chave rotulo="Só o contorno" ligada={slide.gigante.contorno} aoMudar={(contorno) => mudar({ gigante: { ...slide.gigante!, contorno } })} />
+          <Escolha rotulo="Fonte da palavra gigante" valor={slide.gigante.fonte ?? ""} opcoes={[["", "A do título"], ...(Object.keys(FONTES) as Fonte[]).map((f) => [f, NOMES_DE_FONTE[f]] as [Fonte, string])]} aoMudar={(f) => mudar({ gigante: { ...slide.gigante!, fonte: f || undefined } })} />
+          <Deslizante rotulo="Altura da palavra gigante" valor={slide.gigante.y ?? 50} aoMudar={(y) => mudar({ gigante: { ...slide.gigante!, y } })} />
+        </>
+      )}
       <Chave rotulo="Sombra no texto" ligada={!!slide.sombraTexto} aoMudar={(sombraTexto) => mudar({ sombraTexto })} />
       <div className="border-borda space-y-3 border-t pt-4">
         <Chave rotulo="Mostrar rodapé" ligada={rodape.mostrar} aoMudar={(mostrar) => mudar({ rodape: { ...rodape, mostrar } })} />
@@ -161,7 +183,7 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos, 
   );
 }
 
-const NOMES_DE_CAMADA = { texto: "Texto", foto: "Foto", forma: "Forma", elemento: "Elemento 3D" };
+const NOMES_DE_CAMADA = { texto: "Texto", foto: "Foto", forma: "Forma", elemento: "Elemento 3D", peca: "Peça" };
 
 type ReceberFoto = (arquivo: Blob | HTMLImageElement, alvo: string | null, cortar?: boolean) => void;
 
@@ -264,6 +286,23 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
         ))}
       </div>
 
+      <label className="block">
+        <span className="rotulo">Peça de rede social</span>
+        <select
+          className="campo"
+          disabled={cheio}
+          value=""
+          onChange={(e) => {
+            const peca = e.target.value as (typeof PECAS)[number];
+            const [w, h, texto, cor] = PECA_NOVA[peca];
+            adicionar({ ...base(), tipo: "peca", peca, w, h, x: Math.round((1080 - w) / 2), y: Math.round(675 - h / 2), texto, cor });
+          }}
+        >
+          <option value="">Escolher…</option>
+          {PECAS.map((n) => <option key={n} value={n}>{NOMES_DE_PECA[n]}</option>)}
+        </select>
+      </label>
+
       {!cheio && fotos.length > 0 && (
         <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Imagens já enviadas">
           {fotos.map((i, n) => (
@@ -279,7 +318,7 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
           {[...camadas].reverse().map((c) => (
             <li key={c.id}>
               <button type="button" aria-pressed={c.id === selecionada} onClick={() => selecionar(c.id)} className={`w-full truncate rounded-lg px-3 py-2 text-left text-sm ${c.id === selecionada ? "bg-primaria text-sobre-primaria font-bold" : "bg-superficie"}`}>
-                {c.tipo === "texto" ? c.texto || "Texto vazio" : c.tipo === "elemento" ? `3D: ${ELEMENTOS[c.elemento][0]}` : c.tipo === "forma" ? NOMES_DE_FORMA[c.forma] : NOMES_DE_CAMADA[c.tipo]}
+                {c.tipo === "texto" ? c.texto || "Texto vazio" : c.tipo === "elemento" ? `3D: ${ELEMENTOS[c.elemento][0]}` : c.tipo === "forma" ? NOMES_DE_FORMA[c.forma] : c.tipo === "peca" ? NOMES_DE_PECA[c.peca] : NOMES_DE_CAMADA[c.tipo]}
                 {c.atras && " (atrás do texto)"}
               </button>
             </li>
@@ -335,13 +374,19 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
               </div>
             </>
           )}
+          {atual.tipo === "peca" && (
+            <>
+              <label className="block"><span className="rotulo">Texto (uma parte por linha)</span><textarea className="campo" name="camada-peca" rows={3} maxLength={160} value={atual.texto} onChange={(e) => alterar({ texto: e.target.value })} /></label>
+              {atual.peca !== "codigo" && <Cor rotulo="Cor" valor={atual.cor === "marca" ? marca.color : atual.cor} aoMudar={(cor) => alterar({ cor })} />}
+            </>
+          )}
           {(atual.tipo === "texto" || atual.tipo === "forma") && <Cor rotulo="Cor" valor={atual.cor === "marca" ? marca.color : atual.cor} aoMudar={(cor) => alterar({ cor })} />}
           {atual.tipo === "texto" && <Chave rotulo="Fundo em pílula" ligada={!!atual.caixa} aoMudar={(ligada) => alterar({ caixa: ligada ? "marca" : undefined, cor: ligada ? "#ffffff" : atual.cor })} />}
           {(atual.tipo === "foto" || (atual.tipo === "forma" && atual.forma === "retangulo")) && <Deslizante rotulo="Cantos arredondados" max={300} valor={atual.raio} aoMudar={(raio) => alterar({ raio })} />}
           {(atual.tipo === "foto" || atual.tipo === "elemento") && <Deslizante rotulo="Brilho na cor da marca" valor={atual.brilho ?? 0} aoMudar={(brilho) => alterar({ brilho })} />}
           {(atual.tipo === "foto" || atual.tipo === "elemento") && <Chave rotulo="Contorno branco de adesivo" ligada={!!atual.adesivo} aoMudar={(adesivo) => alterar({ adesivo })} />}
           {atual.tipo === "foto" && <Escolha rotulo="Formato da foto" valor={atual.mascara ?? ""} opcoes={[["", "Retangular"], ["arco", "Arco"], ["circulo", "Círculo"]]} aoMudar={(m) => alterar({ mascara: m || undefined })} />}
-          {atual.tipo !== "elemento" && <Chave rotulo="Borda" ligada={!!atual.borda} aoMudar={(ligada) => alterar({ borda: ligada ? { cor: "#111111", largura: 8 } : undefined })} />}
+          {atual.tipo !== "elemento" && atual.tipo !== "peca" && <Chave rotulo="Borda" ligada={!!atual.borda} aoMudar={(ligada) => alterar({ borda: ligada ? { cor: "#111111", largura: 8 } : undefined })} />}
           <Chave rotulo="Sombra chapada" ligada={!!atual.sombraDura} aoMudar={(sombraDura) => alterar({ sombraDura, sombra: sombraDura && !atual.sombra ? 60 : atual.sombra })} />
           <Deslizante rotulo="Opacidade" min={5} valor={atual.opacidade} aoMudar={(opacidade) => alterar({ opacidade })} />
           <Deslizante rotulo="Sombra" valor={atual.sombra} aoMudar={(sombra) => alterar({ sombra })} />
