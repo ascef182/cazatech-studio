@@ -1,5 +1,6 @@
 {
   "name": "cazatech-studio",
+  "license": "MIT",
   "type": "module",
   "workspaces": [
     ".wasp/out/*",
