@@ -20,7 +20,7 @@ Ninguém garante zero vulnerabilidade. Este arquivo registra o que está protegi
 
 - Envio de imagem: só PNG, JPEG ou WebP, conferidos pelos primeiros bytes; SVG, HTML disfarçado e arquivos grandes são recusados.
 - Imagem é privada: outro usuário não lista, não apaga e não usa como logo. Não existe endereço público de imagem.
-- Só a rota de envio aceita corpo maior (600 KB), com limite de 40 envios a cada 15 minutos por IP e 12 imagens guardadas por conta.
+- Só a rota de envio aceita corpo maior (1,3 MB), com limite de 40 envios a cada 15 minutos por IP e 24 imagens guardadas por conta.
 
 - Calendário: outro usuário não move post nem gera posts na marca alheia; no máximo 31 por vez.
 - Camadas do editor: só os tipos, cores, fontes e tamanhos previstos; endereços externos são recusados. Criar, salvar e gerar mês aceitam até 300 KB.
