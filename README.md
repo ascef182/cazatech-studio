@@ -31,7 +31,7 @@ Gerador de carrosséis para Instagram e LinkedIn, em português. Escolha o ramo,
 
 Em **Conta**, escolha o provedor, siga o passo a passo para criar a chave e cole. Depois:
 
-- Em **Modelos → Criar com IA**, escreva o tema e escolha o visual. A IA escreve os slides e a legenda; o desenho continua sendo o do estilo.
+- Em **Modelos → Criar com IA**, comece por um dos pedidos prontos por nicho (criadores, clínica, imobiliária, nutrição, advocacia, loja e serviços) e complete os `[colchetes]`, ou escreva o seu tema e escolha o visual. A IA escreve os slides e a legenda; o desenho continua sendo o do estilo.
 - Ligue **Gerar também as fotos** para trocar as fotos de exemplo por fotos criadas, já recortadas quando o estilo pede.
 - No editor, aba **Camadas**, descreva uma foto e a IA cria.
 

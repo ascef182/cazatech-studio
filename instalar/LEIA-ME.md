@@ -57,7 +57,7 @@ O app funciona sem ela. Se quiser que a IA escreva os slides e crie fotos:
 1. Clique no seu ícone → **Conta** → **Inteligência artificial**.
 2. Escolha Google Gemini, OpenAI ou OpenRouter. A tela mostra como criar a chave em cada um.
 3. Cole a chave e clique em **Conferir e guardar**.
-4. Em **Modelos → Criar com IA**, escreva o tema e escolha o visual.
+4. Em **Modelos → Criar com IA**, escolha um pedido pronto do seu ramo, complete o que está entre `[colchetes]` e clique em **Criar carrossel**.
 
 Quem cobra pelo uso é o provedor, direto na sua conta lá. No Gemini, os textos têm faixa gratuita e as imagens exigem faturamento ativado. Confira os preços antes e, se puder, defina um limite de gasto. Nunca mande a sua chave para ninguém.
 
