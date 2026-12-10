@@ -30,15 +30,15 @@ export async function enviarImagem(arquivo: File, kind: "logo" | "fundo" | "foto
   const original = await createImageBitmap(arquivo);
   const limite = Math.floor((MAXIMO_DE_BYTES_DA_IMAGEM * 4) / 3) - 100;
   const canvas = document.createElement("canvas");
-  // Logo e foto recortada podem ter transparência; JPEG continua JPEG.
-  const tipo = kind === "logo" || (kind === "foto" && arquivo.type !== "image/jpeg") ? "image/png" : "image/jpeg";
+  // WebP guarda a transparência do recorte ocupando bem menos que PNG (onde não houver, sai PNG).
+  const tipo = kind === "logo" || (kind === "foto" && arquivo.type !== "image/jpeg") ? "image/webp" : "image/jpeg";
   for (let lado = kind === "logo" ? 600 : 1600; lado > 80; lado = Math.round(lado * 0.75)) {
     const escala = Math.min(1, lado / Math.max(original.width, original.height));
     canvas.width = Math.max(1, Math.round(original.width * escala));
     canvas.height = Math.max(1, Math.round(original.height * escala));
     canvas.getContext("2d")!.drawImage(original, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL(tipo, 0.82);
-    if (dataUrl.length <= limite) return (await salvarImagem({ kind, dataUrl })).id;
+    const dataUrl = canvas.toDataURL(tipo, 0.88);
+    if (dataUrl.length <= limite) return { id: (await salvarImagem({ kind, dataUrl })).id, largura: canvas.width, altura: canvas.height };
   }
   throw new Error("Não foi possível reduzir esta imagem.");
 }

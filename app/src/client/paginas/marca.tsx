@@ -54,7 +54,7 @@ function Formulario({ marca }: { marca: Brand | null }) {
     if (!arquivo) return;
     setAviso("Enviando o logo…");
     try {
-      const logoId = await enviarImagem(arquivo, "logo");
+      const { id: logoId } = await enviarImagem(arquivo, "logo");
       setDados((d) => ({ ...d, logoId }));
       setAviso("Logo enviado. Falta salvar a marca.");
     } catch (e) {

@@ -217,7 +217,7 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
             abas={[
               { id: "texto", nome: "Texto", conteudo: <AbaTexto slide={slide} mudar={mudar} /> },
               { id: "estilo", nome: "Estilo", conteudo: <AbaEstilo slide={slide} marca={marca} fotos={fotos} mudar={mudar} aoErrar={setErro} aplicarATodos={aplicarATodos} /> },
-              { id: "camadas", nome: "Camadas", conteudo: <AbaCamadas slide={slide} marca={marca} selecionada={selecionada} selecionar={setSelecionada} mudar={mudar} aoErrar={setErro} /> },
+              { id: "camadas", nome: "Camadas", conteudo: <AbaCamadas slide={slide} marca={marca} fotos={fotos} selecionada={selecionada} selecionar={setSelecionada} mudar={mudar} aoErrar={setErro} /> },
               {
                 id: "post",
                 nome: "Post",

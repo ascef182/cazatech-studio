@@ -36,7 +36,9 @@ const Cor = ({ rotulo, valor, aoMudar }: { rotulo: string; valor: string; aoMuda
   </label>
 );
 
-function Enviar({ rotulo, kind, aoEnviar, aoErrar, children }: { rotulo: string; kind: "fundo" | "foto"; aoEnviar: (id: string) => void; aoErrar: (m: string) => void; children?: ReactNode }) {
+type Enviada = Awaited<ReturnType<typeof enviarImagem>>;
+
+function Enviar({ rotulo, kind, aoEnviar, aoErrar, children }: { rotulo: string; kind: "fundo" | "foto"; aoEnviar: (imagem: Enviada) => void; aoErrar: (m: string) => void; children?: ReactNode }) {
   return (
     <label className="btn btn-secundaria focus-within:outline-foco cursor-pointer focus-within:outline-2">
       {children}
@@ -84,7 +86,7 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos }
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Enviar rotulo="Enviar imagem" kind="fundo" aoErrar={aoErrar} aoEnviar={(imagem) => mudar({ fundo: "imagem", imagem })} />
+            <Enviar rotulo="Enviar imagem" kind="fundo" aoErrar={aoErrar} aoEnviar={(nova) => mudar({ fundo: "imagem", imagem: nova.id })} />
             {fotos.some((i) => i.id === slide.imagem) && (
               <button type="button" className="btn btn-texto" onClick={() => apagarImagem({ id: slide.imagem! }).catch(() => aoErrar("Não foi possível apagar a imagem."))}>Apagar imagem</button>
             )}
@@ -112,13 +114,26 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos }
 
 const NOMES_DE_CAMADA = { texto: "Texto", foto: "Foto", forma: "Forma" };
 
-export function AbaCamadas({ slide, marca, selecionada, selecionar, mudar, aoErrar }: { slide: Slide; marca: DadosDaMarca; selecionada: string | null; selecionar: (id: string | null) => void; mudar: Mudar; aoErrar: (m: string) => void }) {
+export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar, aoErrar }: { slide: Slide; marca: DadosDaMarca; fotos: ImagemSalva[]; selecionada: string | null; selecionar: (id: string | null) => void; mudar: Mudar; aoErrar: (m: string) => void }) {
   const camadas = slide.camadas ?? [];
   const atual = camadas.find((c) => c.id === selecionada);
   const cheio = camadas.length >= MAXIMO_DE_CAMADAS;
   // Cada camada nova nasce um pouco deslocada, para não esconder a anterior.
   const base = () => ({ id: crypto.randomUUID(), x: 270 + (camadas.length % 5) * 48, y: 480 + (camadas.length % 5) * 96, w: 540, h: 360, giro: 0, opacidade: 100, sombra: 0, atras: false });
   const fundoEscuro = slide.fundo === "imagem" || slide.fundo === "cor" || (slide.veu ?? 0) > 40 || marca.theme === "escuro";
+
+  // A caixa nasce na proporção da imagem, para o recorte não ser cortado.
+  function adicionarFoto(imagem: string, largura: number, altura: number) {
+    const k = Math.min(760 / largura, 800 / altura);
+    const w = Math.round(largura * k);
+    const h = Math.round(altura * k);
+    adicionar({ ...base(), tipo: "foto", imagem, w, h, x: Math.round((1080 - w) / 2), y: Math.max(200, 1250 - h), raio: 0 });
+  }
+  function reusar(i: ImagemSalva) {
+    const img = new Image();
+    img.onload = () => adicionarFoto(i.id, img.naturalWidth, img.naturalHeight);
+    img.src = i.dataUrl;
+  }
 
   function adicionar(c: Camada) {
     mudar({ camadas: [...camadas, c] });
@@ -144,7 +159,7 @@ export function AbaCamadas({ slide, marca, selecionada, selecionar, mudar, aoErr
           <Type size={16} aria-hidden="true" />Texto
         </button>
         {cheio ? <button type="button" className="btn btn-secundaria" disabled>Foto</button> : (
-          <Enviar rotulo="Foto" kind="foto" aoErrar={aoErrar} aoEnviar={(imagem) => adicionar({ ...base(), tipo: "foto", imagem, raio: 32 })}>
+          <Enviar rotulo="Foto" kind="foto" aoErrar={aoErrar} aoEnviar={(nova) => adicionarFoto(nova.id, nova.largura, nova.altura)}>
             <ImagePlus size={16} aria-hidden="true" />
           </Enviar>
         )}
@@ -155,6 +170,16 @@ export function AbaCamadas({ slide, marca, selecionada, selecionar, mudar, aoErr
           <Circle size={16} aria-hidden="true" />Círculo
         </button>
       </div>
+
+      {!cheio && fotos.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Imagens já enviadas">
+          {fotos.map((i, n) => (
+            <button key={i.id} type="button" aria-label={`Adicionar imagem ${n + 1}`} onClick={() => reusar(i)} className="bg-superficie border-borda size-14 flex-none overflow-hidden rounded-lg border">
+              <img src={i.dataUrl} alt="" className="size-full object-contain" />
+            </button>
+          ))}
+        </div>
+      )}
 
       {camadas.length ? (
         <ul className="space-y-1" aria-label="Camadas, da frente para trás">
@@ -191,6 +216,7 @@ export function AbaCamadas({ slide, marca, selecionada, selecionar, mudar, aoErr
           )}
           {atual.tipo !== "foto" && <Cor rotulo="Cor" valor={atual.cor} aoMudar={(cor) => alterar({ cor })} />}
           {atual.tipo !== "texto" && !(atual.tipo === "forma" && atual.forma === "elipse") && <Deslizante rotulo="Cantos arredondados" max={300} valor={atual.raio} aoMudar={(raio) => alterar({ raio })} />}
+          {atual.tipo === "foto" && <Deslizante rotulo="Brilho na cor da marca" valor={atual.brilho ?? 0} aoMudar={(brilho) => alterar({ brilho })} />}
           <Deslizante rotulo="Opacidade" min={5} valor={atual.opacidade} aoMudar={(opacidade) => alterar({ opacidade })} />
           <Deslizante rotulo="Sombra" valor={atual.sombra} aoMudar={(sombra) => alterar({ sombra })} />
           <Deslizante rotulo="Giro" min={-180} max={180} valor={atual.giro} aoMudar={(giro) => alterar({ giro })} />

@@ -59,7 +59,7 @@ export function alturaDoTexto(c: CamadaDeTexto, ctx = medidor()) {
   return Math.max(1, quebrar(ctx, c.texto, c.w).length) * c.tamanho * 1.15;
 }
 
-function desenharCamada(ctx: CanvasRenderingContext2D, c: Camada, escala: number, imagens?: Imagens) {
+function desenharCamada(ctx: CanvasRenderingContext2D, c: Camada, escala: number, cor: string, imagens?: Imagens) {
   const h = c.tipo === "texto" ? alturaDoTexto(c, ctx) : c.h;
   ctx.save();
   ctx.translate(c.x + c.w / 2, c.y + h / 2);
@@ -92,28 +92,27 @@ function desenharCamada(ctx: CanvasRenderingContext2D, c: Camada, escala: number
   } else {
     const img = imagens?.get(c.imagem);
     if (img) {
-      const k = Math.max(c.w / img.width, h / img.height);
-      const sw = c.w / k;
-      const sh = h / k;
-      const pintar = () => ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, c.w, h);
+      // Recorta num canvas à parte: assim a sombra e o brilho seguem o contorno do recorte.
+      const peca = document.createElement("canvas");
+      peca.width = Math.max(1, Math.round(c.w * escala));
+      peca.height = Math.max(1, Math.round(h * escala));
+      const px = peca.getContext("2d")!;
+      px.scale(escala, escala);
       if (c.raio) {
-        const caminho = () => {
-          ctx.beginPath();
-          ctx.roundRect(x, y, c.w, h, Math.min(c.raio, c.w / 2, h / 2));
-        };
-        if (c.sombra) {
-          sombra();
-          caminho();
-          ctx.fill();
-          ctx.shadowColor = "transparent";
-        }
-        caminho();
-        ctx.clip();
-        pintar();
-      } else {
-        sombra();
-        pintar();
+        px.beginPath();
+        px.roundRect(0, 0, c.w, h, Math.min(c.raio, c.w / 2, h / 2));
+        px.clip();
       }
+      const k = Math.max(c.w / img.width, h / img.height);
+      px.drawImage(img, (img.width - c.w / k) / 2, (img.height - h / k) / 2, c.w / k, h / k, 0, 0, c.w, h);
+      if (c.brilho) {
+        ctx.shadowColor = alfa(cor, c.brilho / 100);
+        ctx.shadowBlur = (30 + c.brilho) * escala;
+        ctx.drawImage(peca, x, y, c.w, h);
+        ctx.shadowColor = "transparent";
+      }
+      sombra();
+      ctx.drawImage(peca, x, y, c.w, h);
     }
   }
   ctx.restore();
@@ -191,7 +190,7 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
   }
   const tintaDoTopo = dividido ? (cheio ? tinta : sobreCor) : tinta;
 
-  for (const c of slide.camadas ?? []) if (c.atras) desenharCamada(ctx, c, escalaDaTela, imagens);
+  for (const c of slide.camadas ?? []) if (c.atras) desenharCamada(ctx, c, escalaDaTela, cor, imagens);
 
   // Assinatura: logo enviado ou nome da marca
   const logo = imagens?.get(marca.logoId ?? "");
@@ -301,7 +300,7 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
     pilha([chamada, titulo, sub, botao], { ...toda, ancora: centro ? "meio" : "base", centro });
   }
 
-  for (const c of slide.camadas ?? []) if (!c.atras) desenharCamada(ctx, c, escalaDaTela, imagens);
+  for (const c of slide.camadas ?? []) if (!c.atras) desenharCamada(ctx, c, escalaDaTela, cor, imagens);
 
   // Rodapé (o PDF do LinkedIn sai sem)
   if (formato !== "linkedin" && slide.rodape?.mostrar !== false) {
