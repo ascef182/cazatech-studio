@@ -1,41 +1,12 @@
 // Modelos com direção de arte. Posições pensadas para 4:5 (1080 × 1350); `adaptarAoFormato` ajusta as outras.
 // As peças 3D marcam o lugar do assunto: troque pela sua foto recortada (aba Camadas).
-import { ELEMENTOS, type Acabamento, type Elemento } from "./elementos";
-import { type Modelo } from "./modelos";
-import { FORMATOS, MAXIMO_DE_CAMADAS, type Camada, type CamadaDeElemento, type CamadaDeForma, type CamadaDeTexto, type Formato, type Slide } from "./opcoes";
+import { ELEMENTOS, type Elemento } from "./elementos";
+import { CRIADORES } from "./estilos-criadores";
+import { DE_NICHO } from "./estilos-nichos";
+import { criar, escrito, estrela, etiqueta, forma, montar, peca, type Estilo, type Paleta } from "./estilos-base";
+import { FORMATOS, MAXIMO_DE_CAMADAS, type Camada, type CamadaDeForma, type Formato, type Slide } from "./opcoes";
 
-export type Paleta = { nome: string; claro: string; escuro: string };
-export type Estilo = Modelo & { grupo: "estilo" | "impacto"; paletas: Paleta[]; montar: (paleta?: Paleta) => Slide[] };
-
-type Parte = Partial<Slide> & { titulo: string };
-
-const base = () => ({ id: crypto.randomUUID(), giro: 0, opacidade: 100, sombra: 0, atras: true });
-
-const forma = (f: CamadaDeForma["forma"], x: number, y: number, w: number, h = w, extra: Partial<CamadaDeForma> = {}): CamadaDeForma =>
-  ({ ...base(), tipo: "forma", forma: f, x, y, w, h, cor: "marca", raio: 0, ...extra });
-
-const peca = (elemento: Elemento, acabamento: Acabamento, x: number, y: number, tamanho: number, extra: Partial<CamadaDeElemento> = {}): CamadaDeElemento =>
-  ({ ...base(), tipo: "elemento", elemento, acabamento, x, y, w: tamanho, h: tamanho, sombra: 45, ...extra });
-
-const escrito = (texto: string, x: number, y: number, w: number, extra: Partial<CamadaDeTexto> = {}): CamadaDeTexto =>
-  ({ ...base(), tipo: "texto", x, y, w, h: 40, texto, fonte: "moderna", tamanho: 34, peso: 700, cor: "#ffffff", alinhar: "center", atras: false, ...extra });
-
-const etiqueta = (texto: string, x: number, y: number, w: number, extra: Partial<CamadaDeTexto> = {}) => escrito(texto, x, y, w, { caixa: "marca", ...extra });
-
-const estrela = (x: number, y: number, tamanho: number, cor = "#ffffff") => forma("brilho", x, y, tamanho, tamanho, { cor, atras: false });
-
-function montar(partes: Parte[], comum: Partial<Slide>): Slide[] {
-  return partes.map((p) => ({ chamada: "", sub: "", cta: "", fundo: "liso", layout: "topo", ...comum, ...p }));
-}
-
-const criar = (grupo: Estilo["grupo"], nome: string, descricao: string, paletas: Paleta[], fazer: (p: Paleta) => Slide[]): Estilo => ({
-  grupo,
-  nome,
-  descricao,
-  paletas,
-  slides: [],
-  montar: (paleta) => fazer(paleta ?? paletas[0]),
-});
+export { type Estilo, type Paleta } from "./estilos-base";
 
 // Editorial: cara de revista.
 const editorial = criar(
@@ -144,6 +115,8 @@ const minimalista = criar(
 const noite = { fundo: "noite", granulado: true } as const;
 
 export const ESTILOS: Estilo[] = [
+  ...CRIADORES,
+  ...DE_NICHO,
   editorial,
   brutalismo,
   colagem,
@@ -194,27 +167,43 @@ export const ESTILOS: Estilo[] = [
     )),
 ];
 
+const daPessoa = (imagem?: string) => !!imagem && !imagem.startsWith("exemplo:");
+
+// A palavra gigante de um carrossel seu: a destacada no título ou, sem destaque, a maior.
+const palavraForte = (titulo: string) =>
+  titulo.match(/\*([^*\s]+)/)?.[1] ?? titulo.replace(/[*.,!?:;]/g, "").split(/\s+/).sort((a, b) => b.length - a.length)[0] ?? "";
+
 // Veste um carrossel que já existe com outro estilo, sem mexer nos textos nem nas fotos da pessoa.
 export function aplicarEstilo(slides: Slide[], estilo: Estilo, paleta?: Paleta): Slide[] {
   const modelo = estilo.montar(paleta);
   const meio = modelo.slice(1, -1);
   return slides.map((atual, i) => {
     const molde = structuredClone(i === 0 ? modelo[0] : i === slides.length - 1 ? modelo[modelo.length - 1] : meio[(i - 1) % meio.length]);
-    const fotos = (atual.camadas ?? []).filter((c) => c.tipo === "foto");
-    // Textos soltos e palavra gigante do modelo são exemplos: não entram no conteúdo de ninguém.
-    const enfeites = (molde.camadas ?? []).filter((c) => c.tipo !== "texto" && !(fotos.length && c.tipo === "elemento"));
-    const comFundo = atual.fundo === "imagem" && atual.imagem;
+    const fotos = (atual.camadas ?? []).filter((c) => c.tipo === "foto" && daPessoa(c.imagem));
+    let usadas = 0;
+    const enfeites = (molde.camadas ?? []).flatMap((c): Camada[] => {
+      // Textos soltos e telas com frase são exemplos: não entram no conteúdo de ninguém.
+      if (c.tipo === "texto" || (c.tipo === "peca" && (c.peca === "celular" || c.peca === "notebook"))) return [];
+      if (c.tipo === "elemento" && fotos.length) return [];
+      const dela = c.tipo === "foto" ? fotos[usadas] : undefined;
+      if (c.tipo === "foto" && dela?.tipo === "foto") {
+        usadas++;
+        return [{ ...c, imagem: dela.imagem, recorte: dela.recorte }];
+      }
+      return [c];
+    });
+    const comFundo = atual.fundo === "imagem" && daPessoa(atual.imagem);
     return {
       ...molde,
-      ...(comFundo ? { fundo: "imagem" as const, imagem: atual.imagem, veu: atual.veu, corFundo: undefined } : {}),
+      ...(comFundo ? { fundo: "imagem" as const, imagem: atual.imagem, veu: atual.veu, focoDoFundo: atual.focoDoFundo, corFundo: undefined } : {}),
       chamada: atual.chamada,
       titulo: atual.titulo,
       sub: atual.sub,
       cta: atual.cta,
       layout: molde.layout === "numero" && !atual.chamada ? "base" : molde.layout,
-      rodape: atual.rodape,
-      gigante: undefined,
-      camadas: [...enfeites, ...fotos].slice(0, MAXIMO_DE_CAMADAS),
+      rodape: molde.rodape?.mostrar === false ? molde.rodape : atual.rodape,
+      gigante: molde.gigante && { ...molde.gigante, texto: palavraForte(atual.titulo).slice(0, 30) },
+      camadas: [...enfeites, ...fotos.slice(usadas)].slice(0, MAXIMO_DE_CAMADAS),
     };
   });
 }
@@ -253,6 +242,8 @@ export function adaptarAoFormato(slides: Slide[], de: Formato, para: Formato): S
     const linha = c.tipo === "forma" && c.h <= 4;
     const y = !linha ? meio - h / 2 : c.y < antes.altura / 2 ? c.y - antes.topo + depois.topo : depois.altura - depois.base - (antes.altura - antes.base - c.y);
     const novo = { ...c, w, h, x: Math.round(c.x + (c.w - w) / 2), y: Math.round(y) };
+    // O degradê apoia o texto até a borda de baixo.
+    if (novo.tipo === "forma" && novo.forma === "degrade") return { ...novo, h: Math.round(depois.altura - novo.y) };
     return novo.tipo === "texto" ? { ...novo, tamanho: Math.round(Math.min(320, Math.max(12, novo.tamanho * k))) } : novo;
   };
   return slides.map((s) => (s.camadas ? { ...s, camadas: s.camadas.map(ajustar) } : s));

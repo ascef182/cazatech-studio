@@ -10,7 +10,7 @@ import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Tela } from "../pecas";
 export function CriarPage() {
   const marca = useQuery(getMinhaMarca);
   const navegar = useNavigate();
-  const [grupo, setGrupo] = useState("estilo");
+  const [grupo, setGrupo] = useState("criadores");
   const [paletas, setPaletas] = useState<Record<string, number>>({});
   const { imagens } = useImagens();
   const [ocupado, setOcupado] = useState(false);
@@ -20,7 +20,7 @@ export function CriarPage() {
   const slidesDe = (m: Modelo) => prontos.get(m.nome)?.[paletas[m.nome] ?? 0] ?? slidesDoModelo(m);
   if (marca.error) return <Erro />;
   if (marca.isLoading) return <Esqueleto />;
-  const modelos = grupo === "estilo" || grupo === "impacto" ? ESTILOS.filter((e) => e.grupo === grupo) : grupo === "tipos" ? TIPOS : NICHOS.find((n) => n.id === grupo)!.modelos;
+  const modelos = ESTILOS.some((e) => e.grupo === grupo) ? ESTILOS.filter((e) => e.grupo === grupo) : grupo === "tipos" ? TIPOS : NICHOS.find((n) => n.id === grupo)!.modelos;
 
   async function usar(modelo: Modelo) {
     if (!marca.data) return navegar(routes.MarcaRoute.to);
@@ -41,7 +41,7 @@ export function CriarPage() {
       resumo={marca.data ? "Já com o nome e a cor da sua marca." : "Antes de usar um modelo, vamos pedir o nome e a cor da sua marca."}
       acoes={
         <div className="segmentado max-w-full overflow-x-auto" role="group" aria-label="Grupo de modelos">
-          {[{ id: "estilo", nome: "Estilos" }, { id: "impacto", nome: "Alto impacto" }, { id: "tipos", nome: "Por tipo" }, ...NICHOS].map((n) => <button key={n.id} type="button" aria-pressed={n.id === grupo} onClick={() => setGrupo(n.id)}>{n.nome}</button>)}
+          {[{ id: "criadores", nome: "Criadores" }, { id: "nichos", nome: "Clínica e imóveis" }, { id: "estilo", nome: "Estilos" }, { id: "impacto", nome: "Alto impacto" }, { id: "tipos", nome: "Por tipo" }, ...NICHOS].map((n) => <button key={n.id} type="button" aria-pressed={n.id === grupo} onClick={() => setGrupo(n.id)}>{n.nome}</button>)}
         </div>
       }
     >
