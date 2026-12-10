@@ -17,7 +17,7 @@ import {
 import type * as z from "zod";
 import { exigirUsuario, naoEncontrado, validar } from "./dono";
 import { edicaoCarrosselSchema, gerarMesSchema, imagemSchema, marcaSchema, moverSchema, novoCarrosselSchema, porIdSchema } from "./esquemas";
-import { MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_IMAGENS } from "./opcoes";
+import { MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_IMAGENS, type ImagemSalva } from "./opcoes";
 
 // Os tipos descrevem o que o app envia; quem garante é `validar`, no servidor.
 type Marca = z.infer<typeof marcaSchema>;
@@ -80,7 +80,6 @@ export const apagarCarrossel: ApagarCarrossel<PorId, void> = async (args, contex
 };
 
 type NovaImagem = z.infer<typeof imagemSchema>;
-export type ImagemSalva = { id: string; kind: string; dataUrl: string };
 
 // Confere os primeiros bytes: o que o navegador declara não basta.
 const ASSINATURAS: Record<string, (b: Buffer) => boolean> = {

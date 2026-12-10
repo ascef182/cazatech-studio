@@ -1,0 +1,80 @@
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext",
+      "webworker"
+    ],
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": [
+      "vite/client",
+      "node"
+    ],
+    "paths": {
+      "wasp/client/operations": [
+        "./src/wasp/operations.ts"
+      ],
+      "wasp/client/router": [
+        "./src/wasp/router.tsx"
+      ],
+      "wasp/client/auth": [
+        "./src/wasp/auth.ts"
+      ],
+      "wasp/auth": [
+        "./src/wasp/auth.ts"
+      ],
+      "wasp/entities": [
+        "./src/wasp/entities.ts"
+      ],
+      "react": [
+        "./node_modules/@types/react/index.d.ts"
+      ],
+      "react/*": [
+        "./node_modules/@types/react/*"
+      ],
+      "react-router": [
+        "./node_modules/react-router/dist/production/index.d.ts"
+      ],
+      "@dnd-kit/core": [
+        "./node_modules/@dnd-kit/core/dist/index.d.ts"
+      ],
+      "fflate": [
+        "./node_modules/fflate/esm/browser.d.ts"
+      ],
+      "lucide-react": [
+        "./node_modules/lucide-react/dist/lucide-react.d.ts"
+      ],
+      "onnxruntime-web/wasm": [
+        "./node_modules/onnxruntime-web/types.d.ts"
+      ],
+      "radix-ui": [
+        "./node_modules/radix-ui/dist/index.d.mts"
+      ],
+      "zod": [
+        "./node_modules/zod/index.d.ts"
+      ]
+    }
+  },
+  "include": [
+    "src",
+    "tests",
+    "vite.config.ts",
+    "../app/src/client",
+    "../app/src/studio"
+  ],
+  "exclude": [
+    "../app/src/studio/operations.ts",
+    "../app/src/studio/dono.ts",
+    "../app/src/studio/*.wasp.ts",
+    "../app/src/client/LandingPage.tsx"
+  ]
+}

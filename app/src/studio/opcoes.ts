@@ -148,3 +148,5 @@ export type CamadaDePeca = Base & { tipo: "peca"; peca: (typeof PECAS)[number]; 
 export type Camada = CamadaDeTexto | CamadaDeFoto | CamadaDeForma | CamadaDeElemento | CamadaDePeca;
 export type DadosDaMarca = { name: string; handle: string; color: string; theme: string; font: string; logoId: string | null };
 export type Imagens = Map<string, HTMLImageElement>;
+/** Como uma imagem guardada chega às telas. */
+export type ImagemSalva = { id: string; kind: string; dataUrl: string };

@@ -22,7 +22,14 @@ async function renderizar({ slides, marca, formato, imagens, apenas }: Pedido, t
   return saida;
 }
 
+// O app de desktop troca este passo por um "Salvar como" do sistema.
+let salvarArquivo: ((blob: Blob, nome: string) => Promise<void>) | undefined;
+export const definirSalvarArquivo = (fn: (blob: Blob, nome: string) => Promise<void>) => {
+  salvarArquivo = fn;
+};
+
 function salvar(blob: Blob, nome: string) {
+  if (salvarArquivo) return salvarArquivo(blob, nome);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -34,12 +41,12 @@ function salvar(blob: Blob, nome: string) {
 export async function baixarZip(pedido: Pedido) {
   const arquivos = Object.fromEntries((await renderizar(pedido, "image/png")).map((b, i) => [`${String(i + 1).padStart(2, "0")}.png`, b]));
   // PNG já é comprimido: level 0 só empacota.
-  salvar(new Blob([zipSync(arquivos, { level: 0 })], { type: "application/zip" }), `${nomeDeArquivo(pedido.nome)}.zip`);
+  await salvar(new Blob([zipSync(arquivos, { level: 0 })], { type: "application/zip" }), `${nomeDeArquivo(pedido.nome)}.zip`);
 }
 
 export async function baixarSlide(pedido: Pedido & { apenas: number }) {
   const [png] = await renderizar(pedido, "image/png");
-  salvar(new Blob([png], { type: "image/png" }), `${nomeDeArquivo(pedido.nome)}-${pedido.apenas + 1}.png`);
+  await salvar(new Blob([png], { type: "image/png" }), `${nomeDeArquivo(pedido.nome)}-${pedido.apenas + 1}.png`);
 }
 
 // PDF mínimo: uma página por slide, cada uma com a imagem JPEG inteira.
@@ -91,7 +98,7 @@ export function montarPdf(jpegs: Uint8Array[], largura: number, altura: number) 
 
 export async function baixarPdf(pedido: Pedido) {
   const pdf = montarPdf(await renderizar(pedido, "image/jpeg"), 1080, FORMATOS[pedido.formato].altura);
-  salvar(new Blob([pdf], { type: "application/pdf" }), `${nomeDeArquivo(pedido.nome)}.pdf`);
+  await salvar(new Blob([pdf], { type: "application/pdf" }), `${nomeDeArquivo(pedido.nome)}.pdf`);
 }
 
 type PostDoMes = { data: string; nome: string; formato: Formato; legenda: string; slides: Slide[] };
@@ -114,5 +121,5 @@ export async function baixarZipDoMes(posts: PostDoMes[], base: { marca: DadosDaM
     // Devolve o controle ao navegador para a tela não travar.
     await new Promise((ok) => setTimeout(ok));
   }
-  salvar(new Blob([zipSync(arquivos as Record<string, Uint8Array<ArrayBuffer>>, { level: 0 })], { type: "application/zip" }), `${nomeDeArquivo(base.nome)}.zip`);
+  await salvar(new Blob([zipSync(arquivos as Record<string, Uint8Array<ArrayBuffer>>, { level: 0 })], { type: "application/zip" }), `${nomeDeArquivo(base.nome)}.zip`);
 }

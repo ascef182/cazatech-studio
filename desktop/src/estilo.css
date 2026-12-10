@@ -1,0 +1,4 @@
+/* Os mesmos estilos da versão web; o Tailwind também procura classes nas telas compartilhadas. */
+@import "../../app/src/client/Main.css";
+@source "../../app/src";
+@source "./";
