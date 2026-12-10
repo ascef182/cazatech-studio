@@ -38,7 +38,7 @@ const jsonPadrao = express.json();
 const jsonDeImagem = express.json({ limit: "1300kb" });
 // Um carrossel cheio de camadas, ou um mês inteiro, passa de 100 KB.
 const ehCarrossel = (url: string) => /^\/operations\/(criar-carrossel|atualizar-carrossel|gerar-mes)$/.test(url.split("?")[0]);
-const jsonDeCarrossel = express.json({ limit: "300kb" });
+const jsonDeCarrossel = express.json({ limit: "500kb" });
 const limiteDeEnvio = rateLimit({ ...comum, windowMs: QUINZE_MINUTOS, limit: 40, skip: (req) => !ehEnvioDeImagem(req.originalUrl) });
 
 export const configurarMiddleware: MiddlewareConfigFn = (middleware) => {

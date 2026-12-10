@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { criarCarrossel, getMinhaMarca, useQuery } from "wasp/client/operations";
 import { routes } from "wasp/client/router";
-import { ESTILOS } from "../../studio/estilos";
+import { ESTILOS, type Estilo } from "../../studio/estilos";
 import { NICHOS, slidesDoModelo, TIPOS, type Modelo } from "../../studio/modelos";
 import { useImagens } from "../imagens";
 import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Tela } from "../pecas";
@@ -10,16 +10,17 @@ import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Tela } from "../pecas";
 export function CriarPage() {
   const marca = useQuery(getMinhaMarca);
   const navegar = useNavigate();
-  const [grupo, setGrupo] = useState("impacto");
+  const [grupo, setGrupo] = useState("estilo");
+  const [paletas, setPaletas] = useState<Record<string, number>>({});
   const { imagens } = useImagens();
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState("");
-  // Os de alto impacto são montados uma vez; os demais saem dos textos.
-  const prontos = useMemo(() => new Map(ESTILOS.map((e) => [e.nome, e.montar()])), []);
-  const slidesDe = (m: Modelo) => prontos.get(m.nome) ?? slidesDoModelo(m);
+  // Os estilos são montados uma vez por paleta; os demais saem dos textos.
+  const prontos = useMemo(() => new Map(ESTILOS.map((e) => [e.nome, (e.paletas.length ? e.paletas : [undefined]).map((p) => e.montar(p))])), []);
+  const slidesDe = (m: Modelo) => prontos.get(m.nome)?.[paletas[m.nome] ?? 0] ?? slidesDoModelo(m);
   if (marca.error) return <Erro />;
   if (marca.isLoading) return <Esqueleto />;
-  const modelos = grupo === "impacto" ? ESTILOS : grupo === "tipos" ? TIPOS : NICHOS.find((n) => n.id === grupo)!.modelos;
+  const modelos = grupo === "estilo" || grupo === "impacto" ? ESTILOS.filter((e) => e.grupo === grupo) : grupo === "tipos" ? TIPOS : NICHOS.find((n) => n.id === grupo)!.modelos;
 
   async function usar(modelo: Modelo) {
     if (!marca.data) return navegar(routes.MarcaRoute.to);
@@ -39,8 +40,8 @@ export function CriarPage() {
       titulo="Modelos"
       resumo={marca.data ? "Já com o nome e a cor da sua marca." : "Antes de usar um modelo, vamos pedir o nome e a cor da sua marca."}
       acoes={
-        <div className="segmentado" role="group" aria-label="Grupo de modelos">
-          {[{ id: "impacto", nome: "Alto impacto" }, { id: "tipos", nome: "Por tipo" }, ...NICHOS].map((n) => <button key={n.id} type="button" aria-pressed={n.id === grupo} onClick={() => setGrupo(n.id)}>{n.nome}</button>)}
+        <div className="segmentado max-w-full overflow-x-auto" role="group" aria-label="Grupo de modelos">
+          {[{ id: "estilo", nome: "Estilos" }, { id: "impacto", nome: "Alto impacto" }, { id: "tipos", nome: "Por tipo" }, ...NICHOS].map((n) => <button key={n.id} type="button" aria-pressed={n.id === grupo} onClick={() => setGrupo(n.id)}>{n.nome}</button>)}
         </div>
       }
     >
@@ -60,7 +61,12 @@ export function CriarPage() {
                   <h2 className="text-base">{m.nome}</h2>
                   <p className="text-xs">{m.descricao ? `${m.descricao} ` : ""}{slides.length} slides.</p>
                 </div>
-                <button type="button" className="btn btn-primaria flex-none" disabled={ocupado} onClick={() => usar(m)}>Usar modelo</button>
+                <div className="flex flex-none items-center gap-2">
+                  {(m as Partial<Estilo>).paletas?.map((paleta, i) => (
+                    <button key={paleta.nome} type="button" aria-label={`Paleta ${paleta.nome}`} title={paleta.nome} aria-pressed={(paletas[m.nome] ?? 0) === i} onClick={() => setPaletas((x) => ({ ...x, [m.nome]: i }))} className={`size-7 overflow-hidden rounded-full border-2 ${(paletas[m.nome] ?? 0) === i ? "border-controle" : "border-borda"}`} style={{ background: `linear-gradient(135deg, ${paleta.claro} 50%, ${paleta.escuro} 50%)` }} />
+                  ))}
+                  <button type="button" className="btn btn-primaria" disabled={ocupado} onClick={() => usar(m)}>Usar modelo</button>
+                </div>
               </div>
             </article>
           );

@@ -4,13 +4,15 @@ import { useState, type ReactNode } from "react";
 import { apagarImagem } from "wasp/client/operations";
 import { ELEMENTOS, type Acabamento, type Elemento } from "../studio/elementos";
 import { type ImagemSalva } from "../studio/operations";
-import { FONTES, FUNDOS, LAYOUTS, MAXIMO_DE_CAMADAS, NOMES_DE_FONTE, type Camada, type DadosDaMarca, type Fonte, type Slide } from "../studio/opcoes";
+import { BOTOES, FONTES, FORMAS, FUNDOS, LAYOUTS, MAXIMO_DE_CAMADAS, NOMES_DE_FONTE, type Camada, type DadosDaMarca, type Fonte, type Slide } from "../studio/opcoes";
 import { Galeria } from "./galeria";
 import { enviarImagem } from "./imagens";
 import { Chave, Deslizante } from "./ui";
 
 const NOMES_DE_FUNDO = { noite: "Noite com luz", papel: "Claro suave", liso: "Liso", cor: "Cor da marca", gradiente: "Gradiente", manchas: "Manchas", aneis: "Anéis", imagem: "Minha imagem" };
 const NOMES_DE_LAYOUT = { capa: "Centralizado em cima", topo: "Texto em cima", base: "Texto embaixo", centro: "Centralizado", destaque: "Título grande", numero: "Número em destaque", citacao: "Citação", dividido: "Dividido em dois" };
+const NOMES_DE_BOTAO = { pilula: "Pílula", bloco: "Bloco com sombra", linha: "Só contorno" };
+const NOMES_DE_FORMA: Record<(typeof FORMAS)[number], string> = { retangulo: "Retângulo", elipse: "Círculo", brilho: "Estrela", anel: "Anel 3D", esfera: "Esfera 3D", arco: "Arco", fita: "Fita adesiva", rasgado: "Papel rasgado", seta: "Seta à mão", rabisco: "Rabisco" };
 const CAMPOS = [
   { chave: "chamada", rotulo: "Chamada", max: 60, linhas: 1 },
   { chave: "titulo", rotulo: "Título", max: 140, linhas: 3 },
@@ -74,10 +76,13 @@ export function AbaTexto({ slide, mudar }: { slide: Slide; mudar: Mudar }) {
   );
 }
 
-export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos }: { slide: Slide; marca: DadosDaMarca; fotos: ImagemSalva[]; mudar: Mudar; aoErrar: (m: string) => void; aplicarATodos: () => void }) {
+export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos, trocarEstilo }: { slide: Slide; marca: DadosDaMarca; fotos: ImagemSalva[]; mudar: Mudar; aoErrar: (m: string) => void; aplicarATodos: () => void; trocarEstilo: () => void }) {
   const rodape = slide.rodape ?? { mostrar: true, texto: "" };
   return (
     <>
+      <button type="button" className="btn btn-primaria w-full" onClick={trocarEstilo}>Trocar o estilo do carrossel</button>
+      <Cor rotulo={slide.corFundo ? "Cor do fundo" : "Cor do fundo (automática)"} valor={slide.corFundo ?? "#f2ede3"} aoMudar={(corFundo) => mudar({ corFundo, fundo: "liso" })} />
+      {slide.corFundo && <button type="button" className="btn btn-texto" onClick={() => mudar({ corFundo: undefined })}>Voltar ao fundo da marca</button>}
       <Escolha rotulo="Fundo" valor={slide.fundo} opcoes={FUNDOS.map((f) => [f, NOMES_DE_FUNDO[f]])} aoMudar={(fundo) => mudar({ fundo })} />
       {slide.fundo === "imagem" && (
         <div className="space-y-2">
@@ -98,6 +103,12 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos }
       )}
       <Deslizante rotulo="Escurecer o fundo" max={90} valor={slide.veu ?? (slide.fundo === "imagem" ? 55 : 0)} aoMudar={(veu) => mudar({ veu })} />
       <Escolha rotulo="Fonte do título" valor={slide.fonteTitulo ?? ""} opcoes={[["", "A da marca"], ...(Object.keys(FONTES) as Fonte[]).map((f) => [f, NOMES_DE_FONTE[f]] as [Fonte, string])]} aoMudar={(f) => mudar({ fonteTitulo: f || undefined })} />
+      <Escolha rotulo="Fonte dos textos menores" valor={slide.fonteTexto ?? ""} opcoes={[["", "A da marca"], ...(Object.keys(FONTES) as Fonte[]).map((f) => [f, NOMES_DE_FONTE[f]] as [Fonte, string])]} aoMudar={(f) => mudar({ fonteTexto: f || undefined })} />
+      <Chave rotulo="Título em itálico" ligada={!!slide.italico} aoMudar={(italico) => mudar({ italico })} />
+      <Chave rotulo="Tarja nas palavras destacadas" ligada={!!slide.marcaTexto} aoMudar={(marcaTexto) => mudar({ marcaTexto })} />
+      <Escolha rotulo="Estilo do botão" valor={slide.botao ?? "pilula"} opcoes={BOTOES.map((b) => [b, NOMES_DE_BOTAO[b]])} aoMudar={(botao) => mudar({ botao })} />
+      <Chave rotulo="Moldura" ligada={!!slide.moldura} aoMudar={(ligada) => mudar({ moldura: ligada ? { cor: "marca", largura: 8, recuo: 32 } : undefined })} />
+      {slide.moldura && <Deslizante rotulo="Espessura da moldura" min={1} max={40} valor={slide.moldura.largura} aoMudar={(largura) => mudar({ moldura: { ...slide.moldura!, largura } })} />}
       <Cor rotulo={slide.corTexto ? "Cor do texto" : "Cor do texto (automática)"} valor={slide.corTexto ?? "#17141f"} aoMudar={(corTexto) => mudar({ corTexto })} />
       {slide.corTexto && <button type="button" className="btn btn-texto" onClick={() => mudar({ corTexto: undefined })}>Voltar à cor automática</button>}
       <Chave rotulo="Granulado no fundo" ligada={!!slide.granulado} aoMudar={(granulado) => mudar({ granulado })} />
@@ -176,8 +187,8 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
     const k = Math.min(atual.w / largura, atual.h / altura);
     const w = Math.round(largura * k);
     const h = Math.round(altura * k);
-    const { id, giro, opacidade, sombra, atras, brilho } = atual;
-    const camada: Camada = { id, giro, opacidade, sombra, atras, brilho, w, h, x: Math.round(atual.x + (atual.w - w) / 2), y: Math.round(atual.y + (atual.h - h) / 2), ...novo };
+    const { id, giro, opacidade, sombra, atras, brilho, sombraDura, adesivo } = atual;
+    const camada: Camada = { id, giro, opacidade, sombra, atras, brilho, sombraDura, adesivo, w, h, x: Math.round(atual.x + (atual.w - w) / 2), y: Math.round(atual.y + (atual.h - h) / 2), ...novo };
     mudar({ camadas: camadas.map((c) => (c.id === id ? camada : c)) });
   }
   function escolher(elemento: Elemento, acabamento: Acabamento) {
@@ -219,6 +230,11 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
         <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "forma", forma: "esfera", w: 480, h: 480, cor: "marca", raio: 0 })}>
           Esfera 3D
         </button>
+        {([["arco", 480, 560], ["fita", 220, 66], ["rasgado", 640, 400], ["seta", 200, 180], ["rabisco", 520, 300]] as const).map(([forma, w, h]) => (
+          <button key={forma} type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "forma", forma, w, h, cor: forma === "rasgado" ? "#fbf7ec" : forma === "fita" ? "#f4e7a1" : "marca", raio: 0 })}>
+            {NOMES_DE_FORMA[forma]}
+          </button>
+        ))}
       </div>
 
       {!cheio && fotos.length > 0 && (
@@ -236,7 +252,7 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
           {[...camadas].reverse().map((c) => (
             <li key={c.id}>
               <button type="button" aria-pressed={c.id === selecionada} onClick={() => selecionar(c.id)} className={`w-full truncate rounded-lg px-3 py-2 text-left text-sm ${c.id === selecionada ? "bg-primaria text-sobre-primaria font-bold" : "bg-superficie"}`}>
-                {c.tipo === "texto" ? c.texto || "Texto vazio" : c.tipo === "elemento" ? `3D: ${ELEMENTOS[c.elemento][0]}` : NOMES_DE_CAMADA[c.tipo]}
+                {c.tipo === "texto" ? c.texto || "Texto vazio" : c.tipo === "elemento" ? `3D: ${ELEMENTOS[c.elemento][0]}` : c.tipo === "forma" ? NOMES_DE_FORMA[c.forma] : NOMES_DE_CAMADA[c.tipo]}
                 {c.atras && " (atrás do texto)"}
               </button>
             </li>
@@ -275,6 +291,10 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
           {atual.tipo === "texto" && <Chave rotulo="Fundo em pílula" ligada={!!atual.caixa} aoMudar={(ligada) => alterar({ caixa: ligada ? "marca" : undefined, cor: ligada ? "#ffffff" : atual.cor })} />}
           {(atual.tipo === "foto" || (atual.tipo === "forma" && atual.forma === "retangulo")) && <Deslizante rotulo="Cantos arredondados" max={300} valor={atual.raio} aoMudar={(raio) => alterar({ raio })} />}
           {(atual.tipo === "foto" || atual.tipo === "elemento") && <Deslizante rotulo="Brilho na cor da marca" valor={atual.brilho ?? 0} aoMudar={(brilho) => alterar({ brilho })} />}
+          {(atual.tipo === "foto" || atual.tipo === "elemento") && <Chave rotulo="Contorno branco de adesivo" ligada={!!atual.adesivo} aoMudar={(adesivo) => alterar({ adesivo })} />}
+          {atual.tipo === "foto" && <Escolha rotulo="Formato da foto" valor={atual.mascara ?? ""} opcoes={[["", "Retangular"], ["arco", "Arco"], ["circulo", "Círculo"]]} aoMudar={(m) => alterar({ mascara: m || undefined })} />}
+          {atual.tipo !== "elemento" && <Chave rotulo="Borda" ligada={!!atual.borda} aoMudar={(ligada) => alterar({ borda: ligada ? { cor: "#111111", largura: 8 } : undefined })} />}
+          <Chave rotulo="Sombra chapada" ligada={!!atual.sombraDura} aoMudar={(sombraDura) => alterar({ sombraDura, sombra: sombraDura && !atual.sombra ? 60 : atual.sombra })} />
           <Deslizante rotulo="Opacidade" min={5} valor={atual.opacidade} aoMudar={(opacidade) => alterar({ opacidade })} />
           <Deslizante rotulo="Sombra" valor={atual.sombra} aoMudar={(sombra) => alterar({ sombra })} />
           <Deslizante rotulo="Giro" min={-180} max={180} valor={atual.giro} aoMudar={(giro) => alterar({ giro })} />

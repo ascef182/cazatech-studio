@@ -4,8 +4,10 @@ import { useParams } from "react-router";
 import { type Carousel } from "wasp/entities";
 import { atualizarCarrossel, getMinhaMarca, obterCarrossel, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
+import { adaptarAoFormato } from "../../studio/estilos";
 import { baixarPdf, baixarSlide, baixarZip } from "../../studio/exportar";
 import { FORMATOS, VERSAO_ABERTA, type Camada, type DadosDaMarca, type Formato, type Slide } from "../../studio/opcoes";
+import { TrocarEstilo } from "../estilo";
 import { useImagens } from "../imagens";
 import { Palco } from "../palco";
 import { AbaCamadas, AbaEstilo, AbaTexto } from "../painel";
@@ -96,6 +98,7 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
   const [baixando, setBaixando] = useState(false);
   const [erro, setErro] = useState("");
   const [copiada, setCopiada] = useState(false);
+  const [trocandoEstilo, setTrocandoEstilo] = useState(false);
   const ativo = Math.min(ativoPedido, slides.length - 1);
   const slide = slides[ativo];
   const { lista, imagens } = useImagens();
@@ -154,7 +157,11 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
     ir(ativo + passo);
   }
   const aplicarATodos = () =>
-    mudarSlides((s) => s.map(({ ...x }) => ({ ...x, fundo: slide.fundo, imagem: slide.imagem, veu: slide.veu, fonteTitulo: slide.fonteTitulo, corTexto: slide.corTexto, sombraTexto: slide.sombraTexto, caixaAlta: slide.caixaAlta, granulado: slide.granulado, cabecalho: slide.cabecalho, rodape: slide.rodape })));
+    mudarSlides((s) => s.map(({ ...x }) => ({ ...x, fundo: slide.fundo, imagem: slide.imagem, veu: slide.veu, fonteTitulo: slide.fonteTitulo, corTexto: slide.corTexto, sombraTexto: slide.sombraTexto, caixaAlta: slide.caixaAlta, granulado: slide.granulado, cabecalho: slide.cabecalho, rodape: slide.rodape, corFundo: slide.corFundo, fonteTexto: slide.fonteTexto, pesoTitulo: slide.pesoTitulo, italico: slide.italico, marcaTexto: slide.marcaTexto, botao: slide.botao, moldura: slide.moldura })));
+  function mudarFormato(novo: Formato) {
+    mudarSlides((s) => adaptarAoFormato(s, formato, novo));
+    setFormato(novo);
+  }
 
   const pedido = { slides, marca, formato, nome: titulo, imagens };
   async function baixar(fn: () => Promise<unknown>) {
@@ -179,7 +186,7 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
         <button type="button" className="btn btn-secundaria btn-icone" aria-label="Desfazer" disabled={!temAntes} onClick={desfazer}><Undo2 size={16} aria-hidden="true" /></button>
         <button type="button" className="btn btn-secundaria btn-icone" aria-label="Refazer" disabled={!temDepois} onClick={refazer}><Redo2 size={16} aria-hidden="true" /></button>
         <div className="segmentado" role="group" aria-label="Formato">
-          {(Object.keys(FORMATOS) as Formato[]).map((f) => <button key={f} type="button" aria-pressed={f === formato} onClick={() => setFormato(f)}>{FORMATOS[f].nome}</button>)}
+          {(Object.keys(FORMATOS) as Formato[]).map((f) => <button key={f} type="button" aria-pressed={f === formato} onClick={() => mudarFormato(f)}>{FORMATOS[f].nome}</button>)}
         </div>
         <button type="button" className="btn btn-primaria" disabled={baixando} onClick={() => baixar(() => (formato === "linkedin" ? baixarPdf : baixarZip)(pedido))}>
           <Download size={16} aria-hidden="true" />
@@ -216,7 +223,7 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
           <Abas
             abas={[
               { id: "texto", nome: "Texto", conteudo: <AbaTexto slide={slide} mudar={mudar} /> },
-              { id: "estilo", nome: "Estilo", conteudo: <AbaEstilo slide={slide} marca={marca} fotos={fotos} mudar={mudar} aoErrar={setErro} aplicarATodos={aplicarATodos} /> },
+              { id: "estilo", nome: "Estilo", conteudo: <AbaEstilo slide={slide} marca={marca} fotos={fotos} mudar={mudar} aoErrar={setErro} aplicarATodos={aplicarATodos} trocarEstilo={() => setTrocandoEstilo(true)} /> },
               { id: "camadas", nome: "Camadas", conteudo: <AbaCamadas slide={slide} marca={marca} fotos={fotos} selecionada={selecionada} selecionar={setSelecionada} mudar={mudar} aoErrar={setErro} /> },
               {
                 id: "post",
@@ -245,6 +252,7 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
           />
         </aside>
       </div>
+      <TrocarEstilo aberta={trocandoEstilo} aoFechar={() => setTrocandoEstilo(false)} aoAplicar={(novos) => mudarSlides(() => novos)} slides={slides} marca={marca} formato={formato} imagens={imagens} />
     </div>
   );
 }

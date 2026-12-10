@@ -5,12 +5,15 @@ import { useNavigate } from "react-router";
 import { type Carousel } from "wasp/entities";
 import { gerarMes, getMinhaMarca, listarCarrosseis, moverCarrossel, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
+import { aplicarEstilo, ESTILOS, variarCapa } from "../../studio/estilos";
 import { baixarZipDoMes } from "../../studio/exportar";
 import { type DadosDaMarca, type Formato, type Imagens, type Slide } from "../../studio/opcoes";
 import { DIAS_DE_POSTAGEM, gerarPosts, RAMOS } from "../../studio/pautas";
 import { useImagens } from "../imagens";
 import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Tela, Vazio } from "../pecas";
 import { Janela } from "../ui";
+
+const VISUAIS = ESTILOS.flatMap((estilo) => (estilo.paletas.length ? estilo.paletas : [undefined]).map((paleta) => ({ id: estilo.nome + (paleta?.nome ?? ""), nome: paleta ? `${estilo.nome}, ${paleta.nome.toLowerCase()}` : estilo.nome, estilo, paleta })));
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const BOLINHA: Record<string, string> = { rascunho: "bg-borda-campo", pronto: "bg-controle", postado: "bg-sucesso" };
@@ -66,6 +69,7 @@ export function CalendarioPage() {
   const [erro, setErro] = useState("");
   const [ramo, setRamo] = useState(RAMOS[0].id);
   const [porSemana, setPorSemana] = useState("3");
+  const [visualEscolhido, setVisualEscolhido] = useState("");
   // Distância mínima: um clique abre o post, só arrastar de verdade move.
   const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }));
 
@@ -102,7 +106,9 @@ export function CalendarioPage() {
     setErro("");
     setProgresso("Criando os posts…");
     try {
-      await gerarMes({ brandId: marca.data!.id, posts: gerarPosts(ramo, vagas) });
+      const escolhido = VISUAIS.find((v) => v.id === visualEscolhido);
+      const posts = gerarPosts(ramo, vagas).map((p, i) => (escolhido ? { ...p, slides: variarCapa(aplicarEstilo(p.slides, escolhido.estilo, escolhido.paleta), p.title, i) } : p));
+      await gerarMes({ brandId: marca.data!.id, posts });
       setGerando(false);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível gerar o mês.");
@@ -209,6 +215,13 @@ export function CalendarioPage() {
                 <option value="3">3 (segunda, quarta e sexta)</option>
                 <option value="5">5 (de segunda a sexta)</option>
                 <option value="7">7 (todos os dias)</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="rotulo">Visual</span>
+              <select className="campo" value={visualEscolhido} onChange={(e) => setVisualEscolhido(e.target.value)}>
+                <option value="">Simples, com a cor da marca</option>
+                {VISUAIS.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
               </select>
             </label>
             {erro && <p className="text-erro text-sm" role="alert">{erro}</p>}
