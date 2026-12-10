@@ -4,14 +4,23 @@ Gerador de carrosséis para Instagram e LinkedIn, em português. Escolha o ramo,
 
 > Projeto em construção, aberto para testes. Encontrou um problema ou sentiu falta de algo? [Abra uma issue](../../issues).
 
+![Quatro modelos de alto impacto com cinco slides cada](docs/imagens/modelos.jpg)
+
 ## O que já dá para fazer
 
 - **Minha marca:** nome, @, cor, fonte e logo, aplicados a todos os carrosséis.
-- **Modelos:** 10 tipos (lista de dicas, passo a passo, mito ou verdade, antes e depois, erros comuns, citação, storytelling, perguntas frequentes, comparativo e bastidores) e modelos por ramo.
-- **Editor:** 6 layouts, fundos (cor, gradiente, formas ou sua foto), camadas livres de texto, foto e formas, sombra, véu, rodapé, desfazer e refazer.
+- **Modelos de alto impacto:** Impacto, Objeto em destaque, Tecnologia e Produto, na cor da sua marca.
+- **Modelos de texto:** 10 tipos (lista de dicas, passo a passo, mito ou verdade, antes e depois, erros comuns, citação, storytelling, perguntas frequentes, comparativo e bastidores) e modelos por ramo.
+- **Editor:** camadas livres de texto, foto, etiquetas e formas 3D; fundos com luz e granulado; sombra, véu, cabeçalho, rodapé, desfazer e refazer.
+- **Destaques:** escreva `*assim*` para pintar uma palavra, ou coloque uma palavra gigante atrás de tudo.
+- **Fotos recortadas:** envie um PNG com fundo transparente; a sombra e o brilho seguem o contorno.
 - **Formatos:** 4:5, 1:1, 9:16 e PDF para LinkedIn.
 - **Calendário:** "Gerar mês" com pautas de 6 ramos, arrastar para mudar o dia, status e legenda de cada post.
 - **Download:** PNG por slide, ZIP do carrossel, PDF e ZIP do mês inteiro com as legendas.
+
+| Editor | Calendário |
+|---|---|
+| ![Editor com camadas](docs/imagens/editor.jpg) | ![Calendário do mês](docs/imagens/calendario.jpg) |
 
 ## Instalar e rodar
 
@@ -60,7 +69,8 @@ app/
   src/studio/           regras do estúdio
     desenho.ts          desenha um slide no canvas
     exportar.ts         PNG, ZIP e PDF, gerados no navegador
-    modelos.ts          os modelos de carrossel
+    modelos.ts          os modelos de texto
+    estilos.ts          os modelos de alto impacto
     pautas.ts           temas por ramo e "gerar mês"
     esquemas.ts         validação de tudo que chega ao servidor
     operations.ts       leitura e gravação, sempre filtradas pelo dono
@@ -75,6 +85,10 @@ app/
 - **Útil sem IA.** A IA virá como opção, com a chave da própria pessoa.
 - **Simples antes de completo.** O que não ajuda a publicar um carrossel fica de fora.
 - **Segurança desde o começo.** Cada operação confere o dono; entradas são validadas; imagens são reprocessadas e conferidas. Detalhes em [app/docs/SEGURANCA.md](app/docs/SEGURANCA.md).
+
+## Como estamos construindo
+
+Em etapas curtas, cada uma testada antes da próxima: primeiro a base segura (contas e separação dos dados), depois marca, modelos e editor, depois o calendário e por fim o acabamento visual, guiado por referências reais de carrosséis. O histórico de commits conta essa ordem.
 
 ## Testar a segurança
 
@@ -91,9 +105,9 @@ LOG_SERVIDOR=/tmp/studio.log node tests/seguranca.mjs
 
 - [x] Contas, marca, modelos, editor e exportação
 - [x] Camadas livres e calendário do mês
-- [ ] Fotos recortadas em alta, destaque de palavras e texto gigante ao fundo
-- [ ] Fundos com luz e granulado, enfeites e cabeçalho fixo
-- [ ] Modelos de alto impacto (objeto 3D, tecnologia, produto)
+- [x] Fotos recortadas, destaque de palavras e texto gigante ao fundo
+- [x] Fundos com luz e granulado, enfeites e cabeçalho fixo
+- [x] Modelos de alto impacto (impacto, objeto, tecnologia, produto)
 - [ ] Alinhar e selecionar várias camadas, recortar, filtros e remover fundo
 - [ ] IA com chave própria (Gemini, OpenAI e Anthropic)
 - [ ] Roteiros de vídeo
