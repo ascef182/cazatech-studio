@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { ACABAMENTOS, ELEMENTOS, type Acabamento, type Elemento } from "./elementos";
 import { FONTES, FORMAS, FUNDOS, LAYOUTS, MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_CAMADAS } from "./opcoes";
 
 const texto = (max: number) => z.string().trim().max(max);
@@ -43,6 +44,7 @@ const camadaSchema = z.discriminatedUnion("tipo", [
   z.strictObject({ ...base, tipo: z.literal("texto"), texto: texto(280), fonte, tamanho: entre(12, 320), peso: z.union([z.literal(300), z.literal(500), z.literal(700)]), cor: corOuMarca, alinhar: z.enum(["left", "center", "right"]), caixa: corOuMarca.optional() }),
   z.strictObject({ ...base, tipo: z.literal("foto"), imagem: id, raio: entre(0, 1080), brilho: entre(0, 100).optional() }),
   z.strictObject({ ...base, tipo: z.literal("forma"), forma: z.enum(FORMAS), cor: corOuMarca, raio: entre(0, 1080) }),
+  z.strictObject({ ...base, tipo: z.literal("elemento"), elemento: z.enum(Object.keys(ELEMENTOS) as [Elemento]), acabamento: z.enum(Object.keys(ACABAMENTOS) as [Acabamento]), tingir: z.boolean().optional(), brilho: entre(0, 100).optional() }),
 ]);
 
 const slideSchema = z.strictObject({

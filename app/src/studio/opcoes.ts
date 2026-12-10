@@ -1,4 +1,5 @@
 // Usado pelo servidor (validação) e pelo navegador (desenho).
+import { type Acabamento, type Elemento } from "./elementos";
 export const FUNDOS = ["noite", "papel", "liso", "cor", "gradiente", "manchas", "aneis", "imagem"] as const;
 export const LAYOUTS = ["capa", "topo", "base", "centro", "destaque", "numero", "citacao", "dividido"] as const;
 // Versão aberta (rodando no seu computador): sem planos e sem marca d'água.
@@ -81,6 +82,8 @@ export type CamadaDeTexto = Base & {
 };
 export type CamadaDeFoto = Base & { tipo: "foto"; imagem: string; raio: number; brilho?: number };
 export type CamadaDeForma = Base & { tipo: "forma"; forma: (typeof FORMAS)[number]; cor: string; raio: number };
-export type Camada = CamadaDeTexto | CamadaDeFoto | CamadaDeForma;
+// `tingir` pinta o acabamento branco com a cor da marca.
+export type CamadaDeElemento = Base & { tipo: "elemento"; elemento: Elemento; acabamento: Acabamento; tingir?: boolean; brilho?: number };
+export type Camada = CamadaDeTexto | CamadaDeFoto | CamadaDeForma | CamadaDeElemento;
 export type DadosDaMarca = { name: string; handle: string; color: string; theme: string; font: string; logoId: string | null };
 export type Imagens = Map<string, HTMLImageElement>;

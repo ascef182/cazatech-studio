@@ -1,4 +1,5 @@
 // Desenha um slide em canvas: a prévia e o arquivo baixado saem do mesmo código.
+import { pecaPronta } from "./elementos";
 import { FONTES, FORMATOS, VERSAO_ABERTA, type Camada, type CamadaDeTexto, type DadosDaMarca, type Formato, type Imagens, type Slide } from "./opcoes";
 
 export type Opcoes = { formato: Formato; marca: DadosDaMarca; indice: number; total: number; imagens?: Imagens; marcaDagua?: boolean };
@@ -217,7 +218,7 @@ function desenharCamada(ctx: CanvasRenderingContext2D, c: Camada, escala: number
     sombra();
     desenharForma(ctx, c.forma, c.w, h, c.raio, tom(c.cor));
   } else {
-    const img = imagens?.get(c.imagem);
+    const img = c.tipo === "foto" ? imagens?.get(c.imagem) : pecaPronta(c.elemento, c.acabamento);
     if (img) {
       // Recorta num canvas à parte: assim a sombra e o brilho seguem o contorno do recorte.
       const peca = document.createElement("canvas");
@@ -225,13 +226,28 @@ function desenharCamada(ctx: CanvasRenderingContext2D, c: Camada, escala: number
       peca.height = Math.max(1, Math.round(h * escala));
       const px = peca.getContext("2d")!;
       px.scale(escala, escala);
-      if (c.raio) {
+      if (c.tipo === "foto" && c.raio) {
         px.beginPath();
         px.roundRect(0, 0, c.w, h, Math.min(c.raio, c.w / 2, h / 2));
         px.clip();
       }
       const k = Math.max(c.w / img.width, h / img.height);
-      px.drawImage(img, (img.width - c.w / k) / 2, (img.height - h / k) / 2, c.w / k, h / k, 0, 0, c.w, h);
+      const pintar = () => px.drawImage(img, (img.width - c.w / k) / 2, (img.height - h / k) / 2, c.w / k, h / k, 0, 0, c.w, h);
+      pintar();
+      if (c.tipo === "elemento" && c.tingir) {
+        // Multiplica a cor sobre a peça branca (mantém a sombra), devolve a luz e recorta o contorno.
+        px.globalCompositeOperation = "multiply";
+        px.fillStyle = cor;
+        px.fillRect(0, 0, c.w, h);
+        px.globalCompositeOperation = "soft-light";
+        pintar();
+        px.globalCompositeOperation = "screen";
+        px.globalAlpha = 0.14;
+        pintar();
+        px.globalAlpha = 1;
+        px.globalCompositeOperation = "destination-in";
+        pintar();
+      }
       if (c.brilho) {
         ctx.shadowColor = alfa(cor, c.brilho / 100);
         ctx.shadowBlur = (30 + c.brilho) * escala;

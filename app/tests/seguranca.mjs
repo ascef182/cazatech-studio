@@ -146,6 +146,11 @@ await teste("camadas: só tipos, cores, fontes e tamanhos previstos", async () =
   const camada = { id: crypto.randomUUID(), tipo: "texto", x: 10, y: 10, w: 500, h: 100, giro: 0, opacidade: 100, sombra: 0, atras: false, texto: "oi", fonte: "moderna", tamanho: 64, peso: 700, cor: "#000000", alinhar: "left" };
   const criar = (slideExtra) => op("criar-carrossel", { ...base, slides: [{ ...slide, ...slideExtra }] }, a.sessao);
   assert.equal((await criar({ camadas: [camada] })).status, 200);
+  const peca = { id: camada.id, tipo: "elemento", x: 0, y: 0, w: 400, h: 400, giro: 0, opacidade: 100, sombra: 0, atras: false, elemento: "rocket", acabamento: "clay", tingir: true };
+  assert.equal((await criar({ camadas: [peca] })).status, 200);
+  for (const ruim of [{ elemento: "../../.env.server" }, { elemento: "https://mal.test/x" }, { acabamento: "../x" }, { src: "https://mal.test/x.png" }]) {
+    assert.equal((await criar({ camadas: [{ ...peca, ...ruim }] })).status, 400, JSON.stringify(ruim));
+  }
   const ruins = [
     { camadas: [{ ...camada, tipo: "html" }] },
     { camadas: [{ ...camada, cor: "url(https://mal.test)" }] },
