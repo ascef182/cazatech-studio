@@ -7,7 +7,7 @@ Ninguém garante zero vulnerabilidade. Este arquivo registra o que está protegi
 2. `wasp start --client-port 3200 --server-port 3001 > /caminho/wasp.log 2>&1`
 3. `LOG_SERVIDOR=/caminho/wasp.log npm run test:seguranca`
 
-## Coberto por `tests/seguranca.mjs` (10/12/2026: 18 de 18 passaram)
+## Coberto por `tests/seguranca.mjs` (10/12/2026: todos passaram)
 - Confirmação de e-mail obrigatória; todas as operações exigem sessão.
 - Um usuário não lê, muda, apaga nem usa a marca de outro (o teste foi validado plantando a falha de propósito).
 - `userId` e `id` enviados pelo navegador são recusados.
@@ -53,6 +53,16 @@ Ninguém garante zero vulnerabilidade. Este arquivo registra o que está protegi
 - **Senha:** o Wasp exige só 8 caracteres e um número.
 - **`npm audit`:** 4 alertas (1 moderado, 3 altos) no `nodemon` e dependências dele, usados só em desenvolvimento. `npm audit --omit=dev`: 0.
 - **Produção ainda não existe:** HTTPS, segredos, cópia de segurança, exclusão de conta e LGPD são da Sprint 6.
+
+## IA com chave própria
+- A chave é cifrada com AES-256-GCM antes de ir para o banco; o segredo (`SEGREDO_DAS_CHAVES`) fica só no ambiente do servidor, e o dono entra na cifra, então o valor não abre em outra conta.
+- Nenhuma operação devolve a chave: o navegador recebe o provedor e os 4 últimos caracteres. Os registros guardam só o provedor e o número da resposta.
+- Os endereços dos provedores são fixos, sem seguir redirecionamento; chave e nome de modelo só aceitam letras, números e poucos sinais.
+- Mensagens de erro do provedor passam por um filtro que apaga trechos com cara de chave.
+- A resposta é tratada como dado de fora: texto é cortado no limite de cada campo e desenhado no canvas (nunca vira HTML); imagem só PNG, JPEG ou WebP.
+- Há limite de 60 gerações a cada 15 minutos por IP.
+- Vão para o provedor: o tema, o nome, o ramo e o tom da marca, e as descrições de foto. Fotos e carrosséis já feitos não vão.
+- Quem tem acesso ao servidor (ou, na instalação local, ao computador e ao `.env`) consegue decifrar as chaves.
 
 ## Instalação no próprio computador (`instalar/`)
 

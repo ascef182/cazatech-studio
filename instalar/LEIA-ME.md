@@ -1,6 +1,6 @@
 # CazaTech Studio no seu computador
 
-Faça carrosséis com a cara da sua marca. Tudo roda no seu computador: não há mensalidade e as suas fotos não são enviadas para nenhum serviço.
+Faça carrosséis com a cara da sua marca. Tudo roda no seu computador: não há mensalidade e as suas fotos não são enviadas para nenhum serviço. A inteligência artificial é opcional, com a sua própria chave.
 
 ## Antes de começar
 
@@ -50,6 +50,17 @@ Se você baixou um arquivo `.zip`, **descompacte antes** e mantenha a pasta num 
 
 Em **Calendário → Gerar mês**, escolha o ramo, quantos posts por semana e o visual. Depois revise cada post antes de publicar.
 
+## Inteligência artificial (opcional)
+
+O app funciona sem ela. Se quiser que a IA escreva os slides e crie fotos:
+
+1. Clique no seu ícone → **Conta** → **Inteligência artificial**.
+2. Escolha Google Gemini, OpenAI ou OpenRouter. A tela mostra como criar a chave em cada um.
+3. Cole a chave e clique em **Conferir e guardar**.
+4. Em **Modelos → Criar com IA**, escreva o tema e escolha o visual.
+
+Quem cobra pelo uso é o provedor, direto na sua conta lá. No Gemini, os textos têm faixa gratuita e as imagens exigem faturamento ativado. Confira os preços antes e, se puder, defina um limite de gasto. Nunca mande a sua chave para ninguém.
+
 ## Antes de publicar
 
 - **Troque as fotos de exemplo.** Elas são livres de direitos autorais (CC0), mas isso não autoriza usar a imagem das pessoas que aparecem nelas para divulgar o seu negócio.
@@ -83,4 +94,4 @@ Rode **Parar-no-Mac** ou **Parar-no-Windows**. Para abrir de novo, use o arquivo
 
 ## Privacidade
 
-O app só aceita conexões do próprio computador. Contas, textos e fotos ficam nele. A remoção de fundo também acontece nele.
+O app só aceita conexões do próprio computador. Contas, textos e fotos ficam nele. A remoção de fundo também acontece nele. Se você ligar a IA, o tema, o nome, o ramo e o tom da marca e as descrições de foto são enviados ao provedor que você escolheu.

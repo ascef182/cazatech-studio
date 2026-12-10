@@ -27,6 +27,22 @@ Gerador de carrosséis para Instagram e LinkedIn, em português. Escolha o ramo,
 |---|---|
 | ![Editor com camadas](docs/imagens/editor.jpg) | ![Calendário do mês](docs/imagens/calendario.jpg) |
 
+## IA com a sua chave (opcional)
+
+Em **Conta**, escolha o provedor, siga o passo a passo para criar a chave e cole. Depois:
+
+- Em **Modelos → Criar com IA**, escreva o tema e escolha o visual. A IA escreve os slides e a legenda; o desenho continua sendo o do estilo.
+- Ligue **Gerar também as fotos** para trocar as fotos de exemplo por fotos criadas, já recortadas quando o estilo pede.
+- No editor, aba **Camadas**, descreva uma foto e a IA cria.
+
+| Provedor | Texto (padrão) | Imagem (padrão) |
+|---|---|---|
+| Google Gemini | `gemini-4-hydrogen` | `gemini-3.1-flash-lite-image` |
+| OpenAI | `gpt-6-luna` | `gpt-image-2.5-flare` |
+| OpenRouter | `google/gemini-4-hydrogen` | `google/gemini-3.1-flash-lite-image` |
+
+Os modelos podem ser trocados na tela. Quem cobra é o provedor; preços e faixas gratuitas mudam, então confira lá. Para desenvolver, defina `SEGREDO_DAS_CHAVES` em `app/.env.server` (a instalação por Docker já faz isso).
+
 ## Atalhos do editor
 
 | Ação | Atalho |
@@ -104,13 +120,17 @@ app/
 ### Decisões que guiam o projeto
 
 - **A prévia é o arquivo final.** A mesma função desenha a miniatura, o editor e o PNG baixado. Nada de HTML de usuário na tela.
-- **Útil sem IA.** A IA virá como opção, com a chave da própria pessoa.
+- **Útil sem IA.** A IA é opcional, com a chave da própria pessoa.
 - **Simples antes de completo.** O que não ajuda a publicar um carrossel fica de fora.
 - **Segurança desde o começo.** Cada operação confere o dono; entradas são validadas; imagens são reprocessadas e conferidas. Detalhes em [app/docs/SEGURANCA.md](app/docs/SEGURANCA.md).
 
 ## Como estamos construindo
 
 Em etapas curtas, cada uma testada antes da próxima: primeiro a base segura (contas e separação dos dados), depois marca, modelos e editor, depois o calendário e por fim o acabamento visual, guiado por referências reais de carrosséis. O histórico de commits conta essa ordem.
+
+## Testar a IA sem chave
+
+`cd app && node tests/ia.mjs` confere a cifra das chaves e a leitura das respostas dos três provedores, com a rede simulada.
 
 ## Testar a segurança
 
@@ -137,7 +157,7 @@ LOG_SERVIDOR=/tmp/studio.log node tests/seguranca.mjs
 - [x] Estilos para criadores e modelos para clínicas e imobiliárias
 - [x] Menu de camadas no botão direito, textos arrastáveis, giro, copiar, colar e travar
 - [ ] Selecionar várias camadas de uma vez
-- [ ] IA com chave própria (Gemini, OpenAI e Anthropic)
+- [x] IA opcional com chave própria (Gemini, OpenAI e OpenRouter)
 - [ ] Roteiros de vídeo
 
 ## Licença
