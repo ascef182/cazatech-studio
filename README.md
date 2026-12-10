@@ -11,7 +11,7 @@ Gerador de carrosséis para Instagram e LinkedIn, em português. Escolha o ramo,
 - **Minha marca:** nome, @, cor, fonte e logo, aplicados a todos os carrosséis.
 - **Modelos de alto impacto:** Impacto, Objeto em destaque, Tecnologia e Produto, na cor da sua marca.
 - **Modelos de texto:** 10 tipos (lista de dicas, passo a passo, mito ou verdade, antes e depois, erros comuns, citação, storytelling, perguntas frequentes, comparativo e bastidores) e modelos por ramo.
-- **Editor:** camadas livres de texto, foto, etiquetas e formas 3D; fundos com luz e granulado; sombra, véu, cabeçalho, rodapé, desfazer e refazer.
+- **Editor:** camadas livres de texto, foto, etiquetas e formas; 69 objetos 3D em 4 acabamentos, com busca em português e pintura na cor da marca; fundos com luz e granulado; sombra, véu, cabeçalho, rodapé, desfazer e refazer.
 - **Destaques:** escreva `*assim*` para pintar uma palavra, ou coloque uma palavra gigante atrás de tudo.
 - **Fotos recortadas:** envie um PNG com fundo transparente; a sombra e o brilho seguem o contorno.
 - **Formatos:** 4:5, 1:1, 9:16 e PDF para LinkedIn.
@@ -108,6 +108,9 @@ LOG_SERVIDOR=/tmp/studio.log node tests/seguranca.mjs
 - [x] Fotos recortadas, destaque de palavras e texto gigante ao fundo
 - [x] Fundos com luz e granulado, enfeites e cabeçalho fixo
 - [x] Modelos de alto impacto (impacto, objeto, tecnologia, produto)
+- [x] Biblioteca de elementos 3D ([créditos](CREDITOS.md))
+- [ ] Estilos editorial, brutalismo, colagem e minimalista
+- [ ] Instalação de um clique, só com Docker
 - [ ] Alinhar e selecionar várias camadas, recortar, filtros e remover fundo
 - [ ] IA com chave própria (Gemini, OpenAI e Anthropic)
 - [ ] Roteiros de vídeo
