@@ -7,7 +7,7 @@ Ninguém garante zero vulnerabilidade. Este arquivo registra o que está protegi
 2. `wasp start --client-port 3200 --server-port 3001 > /caminho/wasp.log 2>&1`
 3. `LOG_SERVIDOR=/caminho/wasp.log npm run test:seguranca`
 
-## Coberto por `tests/seguranca.mjs` (10/12/2026: 16 de 16 passaram)
+## Coberto por `tests/seguranca.mjs` (10/12/2026: 18 de 18 passaram)
 - Confirmação de e-mail obrigatória; todas as operações exigem sessão.
 - Um usuário não lê, muda, apaga nem usa a marca de outro (o teste foi validado plantando a falha de propósito).
 - `userId` e `id` enviados pelo navegador são recusados.
@@ -21,6 +21,9 @@ Ninguém garante zero vulnerabilidade. Este arquivo registra o que está protegi
 - Envio de imagem: só PNG, JPEG ou WebP, conferidos pelos primeiros bytes; SVG, HTML disfarçado e arquivos grandes são recusados.
 - Imagem é privada: outro usuário não lista, não apaga e não usa como logo. Não existe endereço público de imagem.
 - Só a rota de envio aceita corpo maior (600 KB), com limite de 40 envios a cada 15 minutos por IP e 12 imagens guardadas por conta.
+
+- Calendário: outro usuário não move post nem gera posts na marca alheia; no máximo 31 por vez.
+- Camadas do editor: só os tipos, cores, fontes e tamanhos previstos; endereços externos são recusados. Criar, salvar e gerar mês aceitam até 300 KB.
 
 ## Conferido no navegador
 - Texto malicioso aparece como texto. Os slides são desenhados em `canvas`, sem HTML; PNG, ZIP e PDF são gerados no próprio navegador.
