@@ -14,7 +14,8 @@ Gerador de carrosséis para Instagram e LinkedIn, em português. Escolha o ramo,
 - **Modelos de texto:** 10 tipos (lista de dicas, passo a passo, mito ou verdade, antes e depois, erros comuns, citação, storytelling, perguntas frequentes, comparativo e bastidores) e modelos por ramo.
 - **Editor:** camadas livres de texto, foto, etiquetas e formas; 69 objetos 3D em 4 acabamentos, com busca em português e pintura na cor da marca; fundos com luz e granulado; sombra, véu, cabeçalho, rodapé, desfazer e refazer.
 - **Destaques:** escreva `*assim*` para pintar uma palavra, ou coloque uma palavra gigante atrás de tudo.
-- **Fotos recortadas:** envie um PNG com fundo transparente; a sombra e o brilho seguem o contorno.
+- **Sua foto no design:** arraste para cima do slide ou dê dois cliques na foto de exemplo. Aproxime, enquadre e deixe em preto e branco.
+- **Remover o fundo:** acontece no seu computador; a foto não é enviada a nenhum serviço. Funciona melhor com pessoas.
 - **Formatos:** 4:5, 1:1, 9:16 e PDF para LinkedIn.
 - **Calendário:** "Gerar mês" com pautas de 6 ramos e o estilo que você escolher, arrastar para mudar o dia, status e legenda de cada post.
 - **Download:** PNG por slide, ZIP do carrossel, PDF e ZIP do mês inteiro com as legendas.
@@ -112,7 +113,8 @@ LOG_SERVIDOR=/tmp/studio.log node tests/seguranca.mjs
 - [x] Biblioteca de elementos 3D ([créditos](CREDITOS.md))
 - [x] Estilos editorial, brutalismo, colagem retrô e minimalista premium
 - [ ] Instalação de um clique, só com Docker
-- [ ] Alinhar e selecionar várias camadas, recortar, filtros e remover fundo
+- [x] Colocar a própria foto no design, enquadrar e remover o fundo
+- [ ] Alinhar e selecionar várias camadas
 - [ ] IA com chave própria (Gemini, OpenAI e Anthropic)
 - [ ] Roteiros de vídeo
 

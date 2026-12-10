@@ -31,6 +31,13 @@ Ninguém garante zero vulnerabilidade. Este arquivo registra o que está protegi
 
 - Site de produção com os cabeçalhos ligados: fontes, envio de logo e download funcionam sem nenhum bloqueio no console.
 
+## Remoção de fundo
+
+- Roda num worker no navegador; a foto não é enviada a serviços externos. O modelo e o WebAssembly são servidos pelo próprio site.
+- A política ganhou `'wasm-unsafe-eval'` em `script-src` (libera WebAssembly, não libera `eval` de JavaScript) e `worker-src 'self'`.
+- Fotos de exemplo são aceitas só por nome de uma lista fechada; o servidor recusa endereços.
+- O limite subiu de 24 para 60 imagens por conta (até cerca de 54 MB por conta numa versão hospedada).
+
 ## Regras para código novo
 - Toda operação começa com `exigirUsuario` e filtra por `userId` (`src/studio/dono.ts`).
 - Todo argumento passa por um esquema `strictObject` (`src/studio/esquemas.ts`).
