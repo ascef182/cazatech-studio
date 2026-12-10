@@ -16,7 +16,7 @@ export const Tela = memo(function Tela({ slide, largura = 360, className = "", .
       vivo = false;
     };
   });
-  return <canvas ref={ref} role="img" aria-label={slide.titulo || "Slide sem título"} className={className} />;
+  return <canvas ref={ref} role="img" aria-label={slide.titulo.replaceAll("*", "") || "Slide sem título"} className={className} />;
 });
 
 export function Pagina({ titulo, resumo, acoes, children }: { titulo: ReactNode; resumo?: string; acoes?: ReactNode; children: ReactNode }) {

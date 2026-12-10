@@ -59,6 +59,8 @@ const slideSchema = z.strictObject({
   corTexto: cor.optional(),
   rodape: z.strictObject({ mostrar: z.boolean(), texto: texto(60) }).optional(),
   camadas: z.array(camadaSchema).max(MAXIMO_DE_CAMADAS).optional(),
+  caixaAlta: z.boolean().optional(),
+  gigante: z.strictObject({ texto: texto(30), contorno: z.boolean() }).optional(),
 });
 
 const campos = {

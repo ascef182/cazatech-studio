@@ -66,6 +66,7 @@ export function AbaTexto({ slide, mudar }: { slide: Slide; mudar: Mudar }) {
           <textarea className="campo" name={chave} rows={linhas} maxLength={max} value={slide[chave]} onChange={(e) => mudar({ [chave]: e.target.value })} />
         </label>
       ))}
+      <p className="-mt-2 text-xs">Escreva *assim* para destacar uma palavra na cor da marca.</p>
       <Escolha rotulo="Layout deste slide" valor={slide.layout} opcoes={LAYOUTS.map((l) => [l, NOMES_DE_LAYOUT[l]])} aoMudar={(layout) => mudar({ layout })} />
     </>
   );
@@ -97,6 +98,12 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos }
       <Escolha rotulo="Fonte do título" valor={slide.fonteTitulo ?? ""} opcoes={[["", "A da marca"], ...(Object.keys(FONTES) as Fonte[]).map((f) => [f, NOMES_DE_FONTE[f]] as [Fonte, string])]} aoMudar={(f) => mudar({ fonteTitulo: f || undefined })} />
       <Cor rotulo={slide.corTexto ? "Cor do texto" : "Cor do texto (automática)"} valor={slide.corTexto ?? "#17141f"} aoMudar={(corTexto) => mudar({ corTexto })} />
       {slide.corTexto && <button type="button" className="btn btn-texto" onClick={() => mudar({ corTexto: undefined })}>Voltar à cor automática</button>}
+      <Chave rotulo="Título em maiúsculas" ligada={!!slide.caixaAlta} aoMudar={(caixaAlta) => mudar({ caixaAlta })} />
+      <label className="block">
+        <span className="rotulo">Palavra gigante ao fundo</span>
+        <input className="campo" maxLength={30} placeholder="Ex.: PSICO/LOGIA" value={slide.gigante?.texto ?? ""} onChange={(e) => mudar({ gigante: e.target.value ? { texto: e.target.value, contorno: slide.gigante?.contorno ?? false } : undefined })} />
+      </label>
+      {slide.gigante && <Chave rotulo="Só o contorno" ligada={slide.gigante.contorno} aoMudar={(contorno) => mudar({ gigante: { ...slide.gigante!, contorno } })} />}
       <Chave rotulo="Sombra no texto" ligada={!!slide.sombraTexto} aoMudar={(sombraTexto) => mudar({ sombraTexto })} />
       <div className="border-borda space-y-3 border-t pt-4">
         <Chave rotulo="Mostrar rodapé" ligada={rodape.mostrar} aoMudar={(mostrar) => mudar({ rodape: { ...rodape, mostrar } })} />

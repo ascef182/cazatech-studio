@@ -48,6 +48,8 @@ export type Slide = {
   corTexto?: string;
   rodape?: { mostrar: boolean; texto: string };
   camadas?: Camada[];
+  caixaAlta?: boolean;
+  gigante?: { texto: string; contorno: boolean };
 };
 
 export type Fonte = keyof typeof FONTES;
