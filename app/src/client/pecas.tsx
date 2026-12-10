@@ -1,10 +1,11 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { memo, useEffect, useRef, type ReactNode } from "react";
 import { carregarFontes, desenhar, type Opcoes } from "../studio/desenho";
 import { type Slide } from "../studio/opcoes";
 
 export const MARCA_DE_EXEMPLO = { name: "Sua marca", handle: "@suamarca", color: "#DB2777", theme: "claro", font: "moderna", logoId: null };
 
-export function Tela({ slide, largura = 360, className = "", ...opcoes }: { slide: Slide; largura?: number; className?: string } & Opcoes) {
+// `memo`: ao arrastar uma camada, só o slide que mudou é redesenhado.
+export const Tela = memo(function Tela({ slide, largura = 360, className = "", ...opcoes }: { slide: Slide; largura?: number; className?: string } & Opcoes) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let vivo = true;
@@ -16,7 +17,7 @@ export function Tela({ slide, largura = 360, className = "", ...opcoes }: { slid
     };
   });
   return <canvas ref={ref} role="img" aria-label={slide.titulo || "Slide sem título"} className={className} />;
-}
+});
 
 export function Pagina({ titulo, resumo, acoes, children }: { titulo: ReactNode; resumo?: string; acoes?: ReactNode; children: ReactNode }) {
   return (
@@ -44,3 +45,12 @@ export function Vazio({ titulo, texto, children }: { titulo: string; texto: stri
 }
 
 export const Erro = () => <p className="cartao text-erro text-sm" role="alert">Não foi possível carregar. Atualize a página.</p>;
+
+// Esqueleto durante o carregamento: tela vazia daria a impressão de que não há nada.
+export const Esqueleto = () => (
+  <div className="mx-auto w-full max-w-6xl animate-pulse space-y-4 pt-2" role="status" aria-label="Carregando">
+    <div className="bg-borda h-7 w-48 rounded-lg" />
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[1, 2, 3, 4].map((i) => <div key={i} className="cartao h-28" />)}</div>
+    <div className="cartao h-64" />
+  </div>
+);

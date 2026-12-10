@@ -5,7 +5,7 @@ import { apagarCarrossel, criarCarrossel, getMinhaMarca, listarCarrosseis, useQu
 import { Link, routes } from "wasp/client/router";
 import { type DadosDaMarca, type Formato, type Imagens, type Slide } from "../../studio/opcoes";
 import { useImagens } from "../imagens";
-import { Erro, MARCA_DE_EXEMPLO, Pagina, Tela, Vazio } from "../pecas";
+import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Tela, Vazio } from "../pecas";
 
 export const NOMES_DE_STATUS: Record<string, string> = { rascunho: "Rascunho", pronto: "Pronto", postado: "Postado" };
 
@@ -30,6 +30,7 @@ export function CartaoCarrossel({ carrossel: c, marca, imagens, comAcoes }: { ca
         format: c.format as Formato,
         status: "rascunho",
         date: null,
+        caption: c.caption,
         slides,
       }),
     );
@@ -72,7 +73,7 @@ export function CarrosseisPage() {
   const [filtro, setFiltro] = useState("");
   const { imagens } = useImagens();
   if (lista.error || marca.error) return <Erro />;
-  if (lista.isLoading || marca.isLoading) return null;
+  if (lista.isLoading || marca.isLoading) return <Esqueleto />;
   const visiveis = (lista.data ?? []).filter((c) => !filtro || c.status === filtro);
 
   return (

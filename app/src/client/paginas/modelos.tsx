@@ -4,7 +4,7 @@ import { criarCarrossel, getMinhaMarca, useQuery } from "wasp/client/operations"
 import { routes } from "wasp/client/router";
 import { NICHOS, slidesDoModelo, TIPOS, type Modelo } from "../../studio/modelos";
 import { useImagens } from "../imagens";
-import { Erro, MARCA_DE_EXEMPLO, Pagina, Tela } from "../pecas";
+import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Tela } from "../pecas";
 
 export function CriarPage() {
   const marca = useQuery(getMinhaMarca);
@@ -14,7 +14,7 @@ export function CriarPage() {
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState("");
   if (marca.error) return <Erro />;
-  if (marca.isLoading) return null;
+  if (marca.isLoading) return <Esqueleto />;
   const modelos = grupo === "tipos" ? TIPOS : NICHOS.find((n) => n.id === grupo)!.modelos;
 
   async function usar(modelo: Modelo) {
@@ -22,7 +22,7 @@ export function CriarPage() {
     setOcupado(true);
     setAviso("");
     try {
-      const c = await criarCarrossel({ brandId: marca.data.id, title: modelo.nome, format: "retrato", status: "rascunho", date: null, slides: slidesDoModelo(modelo) });
+      const c = await criarCarrossel({ brandId: marca.data.id, title: modelo.nome, format: "retrato", status: "rascunho", date: null, caption: "", slides: slidesDoModelo(modelo) });
       navegar(routes.EditorRoute.build({ params: { id: c.id } }));
     } catch {
       setAviso("Não foi possível criar. Tente de novo.");

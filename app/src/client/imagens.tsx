@@ -24,18 +24,20 @@ export function useImagens() {
 }
 
 // Redesenha o arquivo antes de enviar: sai um PNG ou JPEG limpo, sem scripts nem metadados.
-export async function enviarImagem(arquivo: File, kind: "logo" | "fundo") {
+export async function enviarImagem(arquivo: File, kind: "logo" | "fundo" | "foto") {
   if (!/^image\/(png|jpeg|webp)$/.test(arquivo.type)) throw new Error("Use uma imagem PNG, JPG ou WebP.");
   if (arquivo.size > 15_000_000) throw new Error("A imagem passa de 15 MB.");
   const original = await createImageBitmap(arquivo);
   const limite = Math.floor((MAXIMO_DE_BYTES_DA_IMAGEM * 4) / 3) - 100;
   const canvas = document.createElement("canvas");
+  // Logo e foto recortada podem ter transparência; JPEG continua JPEG.
+  const tipo = kind === "logo" || (kind === "foto" && arquivo.type !== "image/jpeg") ? "image/png" : "image/jpeg";
   for (let lado = kind === "logo" ? 600 : 1600; lado > 80; lado = Math.round(lado * 0.75)) {
     const escala = Math.min(1, lado / Math.max(original.width, original.height));
     canvas.width = Math.max(1, Math.round(original.width * escala));
     canvas.height = Math.max(1, Math.round(original.height * escala));
     canvas.getContext("2d")!.drawImage(original, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL(kind === "logo" ? "image/png" : "image/jpeg", 0.82);
+    const dataUrl = canvas.toDataURL(tipo, 0.82);
     if (dataUrl.length <= limite) return (await salvarImagem({ kind, dataUrl })).id;
   }
   throw new Error("Não foi possível reduzir esta imagem.");

@@ -1,0 +1,202 @@
+// Abas do editor: conteúdo, estilo e camadas livres.
+import { ArrowDown, ArrowUp, Circle, ImagePlus, Square, Trash2, Type } from "lucide-react";
+import { type ReactNode } from "react";
+import { apagarImagem } from "wasp/client/operations";
+import { type ImagemSalva } from "../studio/operations";
+import { FONTES, FUNDOS, LAYOUTS, MAXIMO_DE_CAMADAS, NOMES_DE_FONTE, type Camada, type DadosDaMarca, type Fonte, type Slide } from "../studio/opcoes";
+import { enviarImagem } from "./imagens";
+import { Chave, Deslizante } from "./ui";
+
+const NOMES_DE_FUNDO = { liso: "Liso", cor: "Cor da marca", gradiente: "Gradiente", manchas: "Manchas", aneis: "Anéis", imagem: "Minha imagem" };
+const NOMES_DE_LAYOUT = { base: "Texto embaixo", centro: "Centralizado", destaque: "Título grande", numero: "Número em destaque", citacao: "Citação", dividido: "Dividido em dois" };
+const CAMPOS = [
+  { chave: "chamada", rotulo: "Chamada", max: 60, linhas: 1 },
+  { chave: "titulo", rotulo: "Título", max: 140, linhas: 3 },
+  { chave: "sub", rotulo: "Texto de apoio", max: 280, linhas: 3 },
+  { chave: "cta", rotulo: "Botão (opcional)", max: 40, linhas: 1 },
+] as const;
+
+type Mudar = (parte: Partial<Slide>) => void;
+
+function Escolha<T extends string>({ rotulo, valor, opcoes, aoMudar }: { rotulo: string; valor: T; opcoes: [T, string][]; aoMudar: (v: T) => void }) {
+  return (
+    <label className="block">
+      <span className="rotulo">{rotulo}</span>
+      <select className="campo" value={valor} onChange={(e) => aoMudar(e.target.value as T)}>
+        {opcoes.map(([v, nome]) => <option key={v} value={v}>{nome}</option>)}
+      </select>
+    </label>
+  );
+}
+
+const Cor = ({ rotulo, valor, aoMudar }: { rotulo: string; valor: string; aoMudar: (v: string) => void }) => (
+  <label className="text-titulo flex items-center justify-between gap-3 text-sm font-medium">
+    {rotulo}
+    <input type="color" className="size-8 cursor-pointer" value={valor} onChange={(e) => aoMudar(e.target.value)} />
+  </label>
+);
+
+function Enviar({ rotulo, kind, aoEnviar, aoErrar, children }: { rotulo: string; kind: "fundo" | "foto"; aoEnviar: (id: string) => void; aoErrar: (m: string) => void; children?: ReactNode }) {
+  return (
+    <label className="btn btn-secundaria focus-within:outline-foco cursor-pointer focus-within:outline-2">
+      {children}
+      {rotulo}
+      <input
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="sr-only"
+        onChange={(e) => {
+          const arquivo = e.target.files?.[0];
+          e.target.value = "";
+          if (arquivo) enviarImagem(arquivo, kind).then(aoEnviar, (x) => aoErrar(x instanceof Error ? x.message : "Não foi possível enviar."));
+        }}
+      />
+    </label>
+  );
+}
+
+export function AbaTexto({ slide, mudar }: { slide: Slide; mudar: Mudar }) {
+  return (
+    <>
+      {CAMPOS.map(({ chave, rotulo, max, linhas }) => (
+        <label key={chave} className="block">
+          <span className="rotulo">{rotulo}</span>
+          <textarea className="campo" name={chave} rows={linhas} maxLength={max} value={slide[chave]} onChange={(e) => mudar({ [chave]: e.target.value })} />
+        </label>
+      ))}
+      <Escolha rotulo="Layout deste slide" valor={slide.layout} opcoes={LAYOUTS.map((l) => [l, NOMES_DE_LAYOUT[l]])} aoMudar={(layout) => mudar({ layout })} />
+    </>
+  );
+}
+
+export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos }: { slide: Slide; marca: DadosDaMarca; fotos: ImagemSalva[]; mudar: Mudar; aoErrar: (m: string) => void; aplicarATodos: () => void }) {
+  const rodape = slide.rodape ?? { mostrar: true, texto: "" };
+  return (
+    <>
+      <Escolha rotulo="Fundo" valor={slide.fundo} opcoes={FUNDOS.map((f) => [f, NOMES_DE_FUNDO[f]])} aoMudar={(fundo) => mudar({ fundo })} />
+      {slide.fundo === "imagem" && (
+        <div className="space-y-2">
+          <div className="grid grid-cols-4 gap-2">
+            {fotos.map((i, n) => (
+              <button key={i.id} type="button" aria-label={`Usar imagem ${n + 1}`} aria-pressed={slide.imagem === i.id} onClick={() => mudar({ imagem: i.id })} className={`aspect-square overflow-hidden rounded-lg border-2 ${slide.imagem === i.id ? "border-controle" : "border-borda"}`}>
+                <img src={i.dataUrl} alt="" className="size-full object-cover" />
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Enviar rotulo="Enviar imagem" kind="fundo" aoErrar={aoErrar} aoEnviar={(imagem) => mudar({ fundo: "imagem", imagem })} />
+            {fotos.some((i) => i.id === slide.imagem) && (
+              <button type="button" className="btn btn-texto" onClick={() => apagarImagem({ id: slide.imagem! }).catch(() => aoErrar("Não foi possível apagar a imagem."))}>Apagar imagem</button>
+            )}
+          </div>
+        </div>
+      )}
+      <Deslizante rotulo="Escurecer o fundo" max={90} valor={slide.veu ?? (slide.fundo === "imagem" ? 55 : 0)} aoMudar={(veu) => mudar({ veu })} />
+      <Escolha rotulo="Fonte do título" valor={slide.fonteTitulo ?? ""} opcoes={[["", "A da marca"], ...(Object.keys(FONTES) as Fonte[]).map((f) => [f, NOMES_DE_FONTE[f]] as [Fonte, string])]} aoMudar={(f) => mudar({ fonteTitulo: f || undefined })} />
+      <Cor rotulo={slide.corTexto ? "Cor do texto" : "Cor do texto (automática)"} valor={slide.corTexto ?? "#17141f"} aoMudar={(corTexto) => mudar({ corTexto })} />
+      {slide.corTexto && <button type="button" className="btn btn-texto" onClick={() => mudar({ corTexto: undefined })}>Voltar à cor automática</button>}
+      <Chave rotulo="Sombra no texto" ligada={!!slide.sombraTexto} aoMudar={(sombraTexto) => mudar({ sombraTexto })} />
+      <div className="border-borda space-y-3 border-t pt-4">
+        <Chave rotulo="Mostrar rodapé" ligada={rodape.mostrar} aoMudar={(mostrar) => mudar({ rodape: { ...rodape, mostrar } })} />
+        {rodape.mostrar && (
+          <label className="block">
+            <span className="rotulo">Texto do rodapé</span>
+            <input className="campo" maxLength={60} placeholder={marca.handle || "Número da página"} value={rodape.texto} onChange={(e) => mudar({ rodape: { ...rodape, texto: e.target.value } })} />
+          </label>
+        )}
+      </div>
+      <button type="button" className="btn btn-secundaria w-full" onClick={aplicarATodos}>Usar este estilo em todos os slides</button>
+    </>
+  );
+}
+
+const NOMES_DE_CAMADA = { texto: "Texto", foto: "Foto", forma: "Forma" };
+
+export function AbaCamadas({ slide, marca, selecionada, selecionar, mudar, aoErrar }: { slide: Slide; marca: DadosDaMarca; selecionada: string | null; selecionar: (id: string | null) => void; mudar: Mudar; aoErrar: (m: string) => void }) {
+  const camadas = slide.camadas ?? [];
+  const atual = camadas.find((c) => c.id === selecionada);
+  const cheio = camadas.length >= MAXIMO_DE_CAMADAS;
+  // Cada camada nova nasce um pouco deslocada, para não esconder a anterior.
+  const base = () => ({ id: crypto.randomUUID(), x: 270 + (camadas.length % 5) * 48, y: 480 + (camadas.length % 5) * 96, w: 540, h: 360, giro: 0, opacidade: 100, sombra: 0, atras: false });
+  const fundoEscuro = slide.fundo === "imagem" || slide.fundo === "cor" || (slide.veu ?? 0) > 40 || marca.theme === "escuro";
+
+  function adicionar(c: Camada) {
+    mudar({ camadas: [...camadas, c] });
+    selecionar(c.id);
+  }
+  const alterar = (parte: Partial<Camada>) => mudar({ camadas: camadas.map((c) => (c.id === selecionada ? ({ ...c, ...parte } as Camada) : c)) });
+  const remover = () => {
+    mudar({ camadas: camadas.filter((c) => c.id !== selecionada) });
+    selecionar(null);
+  };
+  function mover(passo: number) {
+    const i = camadas.findIndex((c) => c.id === selecionada);
+    const copia = [...camadas];
+    [copia[i], copia[i + passo]] = [copia[i + passo], copia[i]];
+    mudar({ camadas: copia });
+  }
+  const posicao = camadas.findIndex((c) => c.id === selecionada);
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "texto", h: 90, texto: "Seu texto", fonte: (marca.font in FONTES ? marca.font : "moderna") as Fonte, tamanho: 64, peso: 700, cor: fundoEscuro ? "#ffffff" : "#17141f", alinhar: "center" })}>
+          <Type size={16} aria-hidden="true" />Texto
+        </button>
+        {cheio ? <button type="button" className="btn btn-secundaria" disabled>Foto</button> : (
+          <Enviar rotulo="Foto" kind="foto" aoErrar={aoErrar} aoEnviar={(imagem) => adicionar({ ...base(), tipo: "foto", imagem, raio: 32 })}>
+            <ImagePlus size={16} aria-hidden="true" />
+          </Enviar>
+        )}
+        <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "forma", forma: "retangulo", cor: marca.color, raio: 32 })}>
+          <Square size={16} aria-hidden="true" />Retângulo
+        </button>
+        <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "forma", forma: "elipse", w: 360, cor: marca.color, raio: 0 })}>
+          <Circle size={16} aria-hidden="true" />Círculo
+        </button>
+      </div>
+
+      {camadas.length ? (
+        <ul className="space-y-1" aria-label="Camadas, da frente para trás">
+          {[...camadas].reverse().map((c) => (
+            <li key={c.id}>
+              <button type="button" aria-pressed={c.id === selecionada} onClick={() => selecionar(c.id)} className={`w-full truncate rounded-lg px-3 py-2 text-left text-sm ${c.id === selecionada ? "bg-primaria text-sobre-primaria font-bold" : "bg-superficie"}`}>
+                {c.tipo === "texto" ? c.texto || "Texto vazio" : NOMES_DE_CAMADA[c.tipo]}
+                {c.atras && " (atrás do texto)"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm">Nenhuma camada neste slide. Adicione texto, foto ou forma e arraste na prévia.</p>
+      )}
+
+      {atual && (
+        <div className="border-borda space-y-4 border-t pt-4">
+          <div className="flex justify-end gap-1">
+            <button type="button" className="btn btn-texto btn-icone" aria-label="Trazer para frente" disabled={posicao === camadas.length - 1} onClick={() => mover(1)}><ArrowUp size={16} aria-hidden="true" /></button>
+            <button type="button" className="btn btn-texto btn-icone" aria-label="Enviar para trás" disabled={posicao === 0} onClick={() => mover(-1)}><ArrowDown size={16} aria-hidden="true" /></button>
+            <button type="button" className="btn btn-texto btn-icone" aria-label="Apagar camada" onClick={remover}><Trash2 size={16} aria-hidden="true" /></button>
+          </div>
+          {atual.tipo === "texto" && (
+            <>
+              <label className="block"><span className="rotulo">Texto</span><textarea className="campo" name="camada-texto" rows={2} maxLength={280} value={atual.texto} onChange={(e) => alterar({ texto: e.target.value })} /></label>
+              <Escolha rotulo="Fonte" valor={atual.fonte} opcoes={(Object.keys(FONTES) as Fonte[]).map((f) => [f, NOMES_DE_FONTE[f]])} aoMudar={(fonte) => alterar({ fonte })} />
+              <Deslizante rotulo="Tamanho" min={20} max={240} valor={atual.tamanho} aoMudar={(tamanho) => alterar({ tamanho })} />
+              <div className="grid grid-cols-2 gap-2">
+                <Escolha rotulo="Peso" valor={String(atual.peso)} opcoes={[["300", "Leve"], ["500", "Médio"], ["700", "Negrito"]]} aoMudar={(p) => alterar({ peso: Number(p) as 300 | 500 | 700 })} />
+                <Escolha rotulo="Alinhamento" valor={atual.alinhar} opcoes={[["left", "Esquerda"], ["center", "Centro"], ["right", "Direita"]]} aoMudar={(alinhar) => alterar({ alinhar })} />
+              </div>
+            </>
+          )}
+          {atual.tipo !== "foto" && <Cor rotulo="Cor" valor={atual.cor} aoMudar={(cor) => alterar({ cor })} />}
+          {atual.tipo !== "texto" && !(atual.tipo === "forma" && atual.forma === "elipse") && <Deslizante rotulo="Cantos arredondados" max={300} valor={atual.raio} aoMudar={(raio) => alterar({ raio })} />}
+          <Deslizante rotulo="Opacidade" min={5} valor={atual.opacidade} aoMudar={(opacidade) => alterar({ opacidade })} />
+          <Deslizante rotulo="Sombra" valor={atual.sombra} aoMudar={(sombra) => alterar({ sombra })} />
+          <Deslizante rotulo="Giro" min={-180} max={180} valor={atual.giro} aoMudar={(giro) => alterar({ giro })} />
+          <Chave rotulo="Atrás do texto do modelo" ligada={atual.atras} aoMudar={(atras) => alterar({ atras })} />
+        </div>
+      )}
+    </>
+  );
+}

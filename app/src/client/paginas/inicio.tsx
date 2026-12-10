@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { getMinhaMarca, listarCarrosseis, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
-import { Erro, MARCA_DE_EXEMPLO, Pagina, Vazio } from "../pecas";
+import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Vazio } from "../pecas";
 import { useImagens } from "../imagens";
 import { CartaoCarrossel } from "./carrosseis";
 
@@ -10,7 +10,7 @@ export function InicioPage() {
   const lista = useQuery(listarCarrosseis);
   const { imagens } = useImagens();
   if (marca.error || lista.error) return <Erro />;
-  if (marca.isLoading || lista.isLoading) return null;
+  if (marca.isLoading || lista.isLoading) return <Esqueleto />;
   const carrosseis = lista.data ?? [];
   const contar = (status: string) => carrosseis.filter((c) => c.status === status).length;
   const passos = [

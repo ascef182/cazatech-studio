@@ -1,23 +1,18 @@
-import { ArrowLeft, ArrowRight, Download, Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Copy, Download, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { type Carousel } from "wasp/entities";
-import { apagarImagem, atualizarCarrossel, getMinhaMarca, obterCarrossel, useQuery } from "wasp/client/operations";
+import { atualizarCarrossel, getMinhaMarca, obterCarrossel, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
 import { baixarPdf, baixarSlide, baixarZip } from "../../studio/exportar";
-import { enviarImagem, useImagens } from "../imagens";
-import { FORMATOS, FUNDOS, LAYOUTS, type DadosDaMarca, type Formato, type Slide } from "../../studio/opcoes";
-import { MARCA_DE_EXEMPLO, Tela, Vazio } from "../pecas";
+import { FORMATOS, type Camada, type DadosDaMarca, type Formato, type Slide } from "../../studio/opcoes";
+import { useImagens } from "../imagens";
+import { Palco } from "../palco";
+import { AbaCamadas, AbaEstilo, AbaTexto } from "../painel";
+import { Esqueleto, MARCA_DE_EXEMPLO, Tela, Vazio } from "../pecas";
+import { Abas } from "../ui";
 import { NOMES_DE_STATUS } from "./carrosseis";
 
-const NOMES_DE_FUNDO = { liso: "Liso", cor: "Cor da marca", gradiente: "Gradiente", manchas: "Manchas", aneis: "Anéis", imagem: "Minha imagem" };
-const NOMES_DE_LAYOUT = { base: "Texto embaixo", centro: "Centralizado", destaque: "Título grande", numero: "Número em destaque", citacao: "Citação", dividido: "Dividido em dois" };
-const CAMPOS = [
-  { chave: "chamada", rotulo: "Chamada", max: 60, linhas: 1 },
-  { chave: "titulo", rotulo: "Título", max: 140, linhas: 3 },
-  { chave: "sub", rotulo: "Texto de apoio", max: 280, linhas: 3 },
-  { chave: "cta", rotulo: "Botão (opcional)", max: 40, linhas: 1 },
-] as const;
 const MAXIMO_DE_SLIDES = 12;
 
 export function EditorPage() {
@@ -25,7 +20,7 @@ export function EditorPage() {
   // Sempre a versão do servidor: abrir com cópia antiga em memória gravaria por cima.
   const carrossel = useQuery(obterCarrossel, { id }, { refetchOnMount: "always" });
   const marca = useQuery(getMinhaMarca);
-  if (!carrossel.isFetchedAfterMount || marca.isLoading) return null;
+  if (!carrossel.isFetchedAfterMount || marca.isLoading) return <Esqueleto />;
   if (!carrossel.data) {
     return (
       <Vazio titulo="Carrossel não encontrado" texto="Ele pode ter sido excluído.">
@@ -69,161 +64,185 @@ function useSalvarSozinho(dados: Parameters<typeof atualizarCarrossel>[0]) {
   return estado;
 }
 
+// Desfazer e refazer: mudanças seguidas (digitar, arrastar) contam como um passo só.
+function useHistorico(inicial: Slide[]) {
+  const [h, setH] = useState({ antes: [] as Slide[][], agora: inicial, depois: [] as Slide[][] });
+  const ultima = useRef(0);
+  const mudar = useCallback((fn: (atual: Slide[]) => Slide[]) => {
+    const junta = Date.now() - ultima.current < 600;
+    ultima.current = Date.now();
+    setH((x) => ({ antes: junta && x.antes.length ? x.antes : [...x.antes.slice(-49), x.agora], agora: fn(x.agora), depois: [] }));
+  }, []);
+  const desfazer = useCallback(() => {
+    ultima.current = 0;
+    setH((x) => (x.antes.length ? { antes: x.antes.slice(0, -1), agora: x.antes.at(-1)!, depois: [x.agora, ...x.depois] } : x));
+  }, []);
+  const refazer = useCallback(() => {
+    ultima.current = 0;
+    setH((x) => (x.depois.length ? { antes: [...x.antes, x.agora], agora: x.depois[0], depois: x.depois.slice(1) } : x));
+  }, []);
+  return { slides: h.agora, mudar, desfazer, refazer, temAntes: !!h.antes.length, temDepois: !!h.depois.length };
+}
+
 function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) {
   const [titulo, setTitulo] = useState(inicial.title);
   const [formato, setFormato] = useState(inicial.format as Formato);
   const [status, setStatus] = useState(inicial.status);
-  const [slides, setSlides] = useState(inicial.slides as unknown as Slide[]);
-  const [ativo, setAtivo] = useState(0);
+  const [legenda, setLegenda] = useState(inicial.caption);
+  const [data, setData] = useState(inicial.date ? new Date(inicial.date).toISOString().slice(0, 10) : "");
+  const { slides, mudar: mudarSlides, desfazer, refazer, temAntes, temDepois } = useHistorico(inicial.slides as unknown as Slide[]);
+  const [ativoPedido, setAtivo] = useState(0);
+  const [selecionada, setSelecionada] = useState<string | null>(null);
   const [baixando, setBaixando] = useState(false);
   const [erro, setErro] = useState("");
+  const [copiada, setCopiada] = useState(false);
+  const ativo = Math.min(ativoPedido, slides.length - 1);
   const slide = slides[ativo];
   const { lista, imagens } = useImagens();
-  const fotos = lista.filter((i) => i.kind === "fundo");
 
   const estado = useSalvarSozinho({
     id: inicial.id,
     title: titulo.trim() || "Sem título",
     format: formato,
     status: status as "rascunho" | "pronto" | "postado",
-    date: inicial.date ? new Date(inicial.date).toISOString().slice(0, 10) : null,
+    date: data || null,
+    caption: legenda,
     slides,
   });
 
-  const mudar = (parte: Partial<Slide>) => setSlides(slides.map((s, i) => (i === ativo ? { ...s, ...parte } : s)));
+  useEffect(() => {
+    const atalho = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || (e.target as HTMLElement).matches("input, textarea")) return;
+      e.preventDefault();
+      if (e.shiftKey) refazer();
+      else desfazer();
+    };
+    addEventListener("keydown", atalho);
+    return () => removeEventListener("keydown", atalho);
+  }, [desfazer, refazer]);
+
+  const mudar = (parte: Partial<Slide>) => mudarSlides((atuais) => atuais.map((s, i) => (i === ativo ? { ...s, ...parte } : s)));
+  const mudarCamada = (id: string, parte: Partial<Camada>) =>
+    mudarSlides((atuais) => atuais.map((s, i) => (i === ativo ? { ...s, camadas: s.camadas?.map((c) => (c.id === id ? ({ ...c, ...parte } as Camada) : c)) } : s)));
+  const removerCamada = (id: string) => {
+    mudar({ camadas: slide.camadas?.filter((c) => c.id !== id) });
+    setSelecionada(null);
+  };
+  const ir = (i: number) => {
+    setAtivo(i);
+    setSelecionada(null);
+  };
   function adicionar() {
     const novo: Slide = { chamada: "", titulo: "Novo slide", sub: "", cta: "", fundo: "liso", layout: "base" };
-    setSlides(slides.toSpliced(ativo + 1, 0, novo));
-    setAtivo(ativo + 1);
+    mudarSlides((s) => s.toSpliced(ativo + 1, 0, novo));
+    ir(ativo + 1);
+  }
+  function duplicar() {
+    mudarSlides((s) => s.toSpliced(ativo + 1, 0, structuredClone(s[ativo])));
+    ir(ativo + 1);
   }
   function remover() {
-    setSlides(slides.toSpliced(ativo, 1));
-    setAtivo(Math.max(0, ativo - 1));
+    mudarSlides((s) => s.toSpliced(ativo, 1));
+    ir(Math.max(0, ativo - 1));
   }
   function mover(passo: number) {
-    const outra = ativo + passo;
-    const copia = [...slides];
-    [copia[ativo], copia[outra]] = [copia[outra], copia[ativo]];
-    setSlides(copia);
-    setAtivo(outra);
+    mudarSlides((s) => {
+      const copia = [...s];
+      [copia[ativo], copia[ativo + passo]] = [copia[ativo + passo], copia[ativo]];
+      return copia;
+    });
+    ir(ativo + passo);
   }
-  async function baixar() {
+  const aplicarATodos = () =>
+    mudarSlides((s) => s.map(({ ...x }) => ({ ...x, fundo: slide.fundo, imagem: slide.imagem, veu: slide.veu, fonteTitulo: slide.fonteTitulo, corTexto: slide.corTexto, sombraTexto: slide.sombraTexto, rodape: slide.rodape })));
+
+  const pedido = { slides, marca, formato, nome: titulo, imagens };
+  async function baixar(fn: () => Promise<unknown>) {
     setBaixando(true);
     setErro("");
     try {
-      await (formato === "linkedin" ? baixarPdf : baixarZip)({ slides, marca, formato, nome: titulo, imagens });
+      await fn();
     } catch {
       setErro("Não foi possível gerar o arquivo.");
     }
     setBaixando(false);
   }
   const opcoes = { marca, formato, imagens, total: slides.length };
-
-  async function enviarFundo(arquivo?: File) {
-    if (!arquivo) return;
-    setErro("");
-    const alvo = ativo;
-    try {
-      const imagem = await enviarImagem(arquivo, "fundo");
-      setSlides((atuais) => atuais.map((s, i) => (i === alvo ? { ...s, fundo: "imagem", imagem } : s)));
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não foi possível enviar.");
-    }
-  }
-  async function apagarFundo(id: string) {
-    try {
-      await apagarImagem({ id });
-    } catch {
-      setErro("Não foi possível apagar a imagem.");
-    }
-  }
+  const fotos = lista.filter((i) => i.kind !== "logo");
 
   return (
     <div className="flex flex-col gap-4 lg:h-full">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <Link to={routes.CarrosseisRoute.to} className="btn btn-secundaria btn-icone" aria-label="Voltar aos carrosséis"><ArrowLeft size={16} aria-hidden="true" /></Link>
         <input className="text-titulo hover:bg-superficie min-w-40 flex-1 rounded-xl bg-transparent px-2 py-1 text-lg font-bold" aria-label="Nome do carrossel" maxLength={80} value={titulo} onChange={(e) => setTitulo(e.target.value)} />
-        <p className="text-xs" role="status">{estado}</p>
+        <p className="text-xs" role="status" data-salvamento>{estado}</p>
+        <button type="button" className="btn btn-secundaria btn-icone" aria-label="Desfazer" disabled={!temAntes} onClick={desfazer}><Undo2 size={16} aria-hidden="true" /></button>
+        <button type="button" className="btn btn-secundaria btn-icone" aria-label="Refazer" disabled={!temDepois} onClick={refazer}><Redo2 size={16} aria-hidden="true" /></button>
         <div className="segmentado" role="group" aria-label="Formato">
           {(Object.keys(FORMATOS) as Formato[]).map((f) => <button key={f} type="button" aria-pressed={f === formato} onClick={() => setFormato(f)}>{FORMATOS[f].nome}</button>)}
         </div>
-        <button type="button" className="btn btn-primaria" disabled={baixando} onClick={baixar}>
+        <button type="button" className="btn btn-primaria" disabled={baixando} onClick={() => baixar(() => (formato === "linkedin" ? baixarPdf : baixarZip)(pedido))}>
           <Download size={16} aria-hidden="true" />
           {baixando ? "Gerando…" : formato === "linkedin" ? "Baixar PDF" : "Baixar imagens"}
         </button>
       </div>
       {erro && <p className="text-erro text-sm" role="alert">{erro}</p>}
 
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <section className="cartao flex min-h-0 min-w-0 flex-col gap-3 !p-3" aria-label="Pré-visualização">
-          <div className="bg-superficie flex h-[48vh] min-h-0 items-center justify-center rounded-xl p-4 lg:h-auto lg:flex-1">
-            <Tela slide={slide} {...opcoes} indice={ativo} largura={1080} className="shadow-suave max-h-full max-w-full rounded-lg" />
+          <div className="bg-superficie h-[56vh] min-h-0 rounded-xl p-4 lg:h-auto lg:flex-1">
+            <Palco slide={slide} {...opcoes} indice={ativo} selecionada={selecionada} aoSelecionar={setSelecionada} aoMudar={mudarCamada} aoRemover={removerCamada} />
           </div>
           <div className="flex flex-none items-center gap-2 overflow-x-auto p-1">
             {slides.map((s, i) => (
-              <button key={i} type="button" aria-label={`Slide ${i + 1}`} aria-current={i === ativo} onClick={() => setAtivo(i)} className={`flex-none rounded-md border-2 p-0.5 ${i === ativo ? "border-controle" : "border-transparent"}`}>
-                <Tela slide={s} {...opcoes} indice={i} largura={200} className="border-borda h-20 w-auto rounded border" />
+              <button key={i} type="button" aria-label={`Slide ${i + 1}`} aria-current={i === ativo} onClick={() => ir(i)} className={`flex-none rounded-md border-2 p-0.5 ${i === ativo ? "border-controle" : "border-transparent"}`}>
+                <Tela slide={s} marca={marca} formato={formato} imagens={imagens} total={slides.length} indice={i} largura={200} className="border-borda h-20 w-auto rounded border" />
               </button>
             ))}
             <button type="button" className="btn btn-secundaria btn-icone flex-none" aria-label="Adicionar slide" disabled={slides.length >= MAXIMO_DE_SLIDES} onClick={adicionar}><Plus size={16} aria-hidden="true" /></button>
           </div>
         </section>
 
-        <aside className="cartao min-h-0 space-y-4 overflow-y-auto">
+        <aside className="cartao min-h-0 space-y-3 overflow-y-auto !p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm">Slide {ativo + 1} de {slides.length}</h2>
-            <div className="flex gap-1">
+            <div className="flex">
               <button type="button" className="btn btn-texto btn-icone" aria-label="Mover para antes" disabled={ativo === 0} onClick={() => mover(-1)}><ArrowLeft size={16} aria-hidden="true" /></button>
               <button type="button" className="btn btn-texto btn-icone" aria-label="Mover para depois" disabled={ativo === slides.length - 1} onClick={() => mover(1)}><ArrowRight size={16} aria-hidden="true" /></button>
+              <button type="button" className="btn btn-texto btn-icone" aria-label="Duplicar slide" disabled={slides.length >= MAXIMO_DE_SLIDES} onClick={duplicar}><Copy size={16} aria-hidden="true" /></button>
               <button type="button" className="btn btn-texto btn-icone" aria-label="Remover slide" disabled={slides.length === 1} onClick={remover}><Trash2 size={16} aria-hidden="true" /></button>
             </div>
           </div>
-          {CAMPOS.map(({ chave, rotulo, max, linhas }) => (
-            <label key={chave} className="block">
-              <span className="rotulo">{rotulo}</span>
-              <textarea className="campo" rows={linhas} maxLength={max} value={slide[chave]} onChange={(e) => mudar({ [chave]: e.target.value })} />
-            </label>
-          ))}
-          <label className="block">
-            <span className="rotulo">Layout deste slide</span>
-            <select className="campo" value={slide.layout} onChange={(e) => mudar({ layout: e.target.value as Slide["layout"] })}>
-              {LAYOUTS.map((l) => <option key={l} value={l}>{NOMES_DE_LAYOUT[l]}</option>)}
-            </select>
-          </label>
-          <label className="block">
-            <span className="rotulo">Fundo deste slide</span>
-            <select className="campo" value={slide.fundo} onChange={(e) => mudar({ fundo: e.target.value as Slide["fundo"] })}>
-              {FUNDOS.map((f) => <option key={f} value={f}>{NOMES_DE_FUNDO[f]}</option>)}
-            </select>
-          </label>
-          {slide.fundo === "imagem" && (
-            <div className="space-y-2">
-              <div className="grid grid-cols-4 gap-2">
-                {fotos.map((i, n) => (
-                  <button key={i.id} type="button" aria-label={`Usar imagem ${n + 1}`} aria-pressed={slide.imagem === i.id} onClick={() => mudar({ imagem: i.id })} className={`aspect-square overflow-hidden rounded-lg border-2 ${slide.imagem === i.id ? "border-controle" : "border-borda"}`}>
-                    <img src={i.dataUrl} alt="" className="size-full object-cover" />
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <label className="btn btn-secundaria focus-within:outline-foco cursor-pointer focus-within:outline-2">
-                  Enviar imagem
-                  <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { enviarFundo(e.target.files?.[0]); e.target.value = ""; }} />
-                </label>
-                {fotos.some((i) => i.id === slide.imagem) && <button type="button" className="btn btn-texto" onClick={() => apagarFundo(slide.imagem!)}>Apagar imagem</button>}
-              </div>
-            </div>
-          )}
-          <button type="button" className="btn btn-secundaria w-full" onClick={() => baixarSlide({ slides, marca, formato, nome: titulo, imagens, apenas: ativo }).catch(() => setErro("Não foi possível gerar a imagem."))}>
-            <Download size={16} aria-hidden="true" />Baixar só este slide
-          </button>
-          <label className="border-borda block border-t pt-4">
-            <span className="rotulo">Situação do carrossel</span>
-            <select className="campo" value={status} onChange={(e) => setStatus(e.target.value)}>
-              {Object.entries(NOMES_DE_STATUS).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
-            </select>
-          </label>
-          <p className="text-xs">No teste grátis as imagens saem com a marca d'água CazaTech.</p>
+          <Abas
+            abas={[
+              { id: "texto", nome: "Texto", conteudo: <AbaTexto slide={slide} mudar={mudar} /> },
+              { id: "estilo", nome: "Estilo", conteudo: <AbaEstilo slide={slide} marca={marca} fotos={fotos} mudar={mudar} aoErrar={setErro} aplicarATodos={aplicarATodos} /> },
+              { id: "camadas", nome: "Camadas", conteudo: <AbaCamadas slide={slide} marca={marca} selecionada={selecionada} selecionar={setSelecionada} mudar={mudar} aoErrar={setErro} /> },
+              {
+                id: "post",
+                nome: "Post",
+                conteudo: (
+                  <>
+                    <label className="block"><span className="rotulo">Data de publicação</span><input type="date" className="campo" value={data} onChange={(e) => setData(e.target.value)} /></label>
+                    <label className="block">
+                      <span className="rotulo">Situação</span>
+                      <select className="campo" value={status} onChange={(e) => setStatus(e.target.value)}>
+                        {Object.entries(NOMES_DE_STATUS).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
+                      </select>
+                    </label>
+                    <label className="block"><span className="rotulo">Legenda</span><textarea className="campo" name="legenda" rows={7} maxLength={2200} value={legenda} onChange={(e) => { setLegenda(e.target.value); setCopiada(false); }} /></label>
+                    <button type="button" className="btn btn-secundaria w-full" disabled={!legenda} onClick={() => navigator.clipboard.writeText(legenda).then(() => setCopiada(true), () => setErro("Não foi possível copiar."))}>
+                      <Copy size={16} aria-hidden="true" />{copiada ? "Legenda copiada" : "Copiar legenda"}
+                    </button>
+                    <button type="button" className="btn btn-secundaria w-full" disabled={baixando} onClick={() => baixar(() => baixarSlide({ ...pedido, apenas: ativo }))}>
+                      <Download size={16} aria-hidden="true" />Baixar só este slide
+                    </button>
+                    <p className="text-xs">No teste grátis as imagens saem com a marca d'água CazaTech.</p>
+                  </>
+                ),
+              },
+            ]}
+          />
         </aside>
       </div>
     </div>

@@ -3,9 +3,9 @@ import { type Brand } from "wasp/entities";
 import { getMinhaMarca, salvarMarca, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
 import { slidesDoModelo } from "../../studio/modelos";
-import { FONTES } from "../../studio/opcoes";
+import { FONTES, NOMES_DE_FONTE } from "../../studio/opcoes";
 import { enviarImagem, useImagens } from "../imagens";
-import { Erro, Pagina, Tela } from "../pecas";
+import { Erro, Esqueleto, Pagina, Tela } from "../pecas";
 
 const CORES = ["#DB2777", "#6C3CFF", "#0F766E", "#C2410C", "#1D4ED8"];
 const TONS = ["Acolhedor e direto", "Técnico e preciso", "Descontraído"];
@@ -13,12 +13,11 @@ const EXEMPLO = slidesDoModelo({ slides: [
   ["Sua chamada", "Assim ficam os seus carrosséis", "Nome, cor e fundo entram sozinhos."],
   ["Fim", "Chame para a ação", "No último slide.", "Falar com a gente"],
 ] });
-const NOMES_DE_FONTE = { moderna: "Moderna", elegante: "Elegante", amigavel: "Amigável" };
 
 export function MarcaPage() {
   const { data, isLoading, error } = useQuery(getMinhaMarca);
   if (error) return <Erro />;
-  if (isLoading) return null;
+  if (isLoading) return <Esqueleto />;
   return <Formulario marca={data ?? null} />;
 }
 
