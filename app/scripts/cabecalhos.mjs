@@ -22,7 +22,9 @@ for (const arquivo of htmls) {
 const cabecalhos = {
   "Content-Security-Policy": [
     "default-src 'self'",
-    `script-src 'self' ${[...hashes].join(" ")}`.trim(),
+    // 'wasm-unsafe-eval' só libera WebAssembly (o recorte de fundo); não libera eval de JavaScript.
+    `script-src 'self' 'wasm-unsafe-eval' ${[...hashes].join(" ")}`.trim(),
+    "worker-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
@@ -43,7 +45,7 @@ console.log(`_headers gerado (${hashes.size} script(s) embutido(s) liberado(s) p
 
 const i = process.argv.indexOf("--servir");
 if (i > 0) {
-  const tipos = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
+  const tipos = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".webp": "image/webp", ".onnx": "application/octet-stream", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
   const reserva = ["200.html", "index.html"].find((f) => existsSync(join(pasta, f)));
   createServer((req, res) => {
     const caminho = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
