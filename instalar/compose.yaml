@@ -1,0 +1,79 @@
+# CazaTech Studio no seu computador. Todas as portas só aceitam conexões desta máquina (127.0.0.1).
+name: cazatech-studio-local
+
+services:
+  banco:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: studio
+      POSTGRES_PASSWORD: ${SENHA_DO_BANCO:?rode o arquivo "Abrir" desta pasta}
+      POSTGRES_DB: studio
+    volumes:
+      - dados:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "studio"]
+      interval: 3s
+      retries: 40
+
+  # Caixa de mensagens local, usada só para "Esqueci a senha". Nada sai para a internet.
+  correio:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+      MP_DISABLE_VERSION_CHECK: "1"
+    ports:
+      - "127.0.0.1:4602:8025"
+
+  api:
+    image: cazatech-studio:local
+    build:
+      context: ../app
+      dockerfile: ../instalar/Dockerfile
+    restart: unless-stopped
+    working_dir: /app/.wasp/out/server
+    command: ["npm", "run", "start-production"]
+    environment:
+      PORT: "4601"
+      DATABASE_URL: postgresql://studio:${SENHA_DO_BANCO}@banco:5432/studio
+      JWT_SECRET: ${SEGREDO_DE_SESSAO:?rode o arquivo "Abrir" desta pasta}
+      WASP_WEB_CLIENT_URL: http://localhost:4600
+      WASP_SERVER_URL: http://localhost:4601
+      SMTP_HOST: correio
+      SMTP_PORT: "1025"
+      SMTP_USERNAME: local
+      SMTP_PASSWORD: local
+    ports:
+      - "127.0.0.1:4601:4601"
+    depends_on:
+      banco:
+        condition: service_healthy
+      correio:
+        condition: service_started
+    healthcheck:
+      # Basta o servidor responder: a raiz dele não tem página.
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4601/').then(()=>process.exit(0),()=>process.exit(1))"]
+      interval: 3s
+      retries: 60
+
+  site:
+    image: cazatech-studio:local
+    restart: unless-stopped
+    command: ["node", "scripts/cabecalhos.mjs", "--servir", "4600"]
+    environment:
+      HOST_DO_SITE: 0.0.0.0
+      REACT_APP_API_URL: http://localhost:4601
+    ports:
+      - "127.0.0.1:4600:4600"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4600/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  dados:
