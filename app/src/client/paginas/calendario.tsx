@@ -14,6 +14,7 @@ import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Tela, Vazio } from "../pecas
 import { Janela } from "../ui";
 
 const VISUAIS = ESTILOS.flatMap((estilo) => (estilo.paletas.length ? estilo.paletas : [undefined]).map((paleta) => ({ id: estilo.nome + (paleta?.nome ?? ""), nome: paleta ? `${estilo.nome}, ${paleta.nome.toLowerCase()}` : estilo.nome, estilo, paleta })));
+const visualDoRamo = (id: string) => VISUAIS.find((v) => v.estilo.nome === RAMOS.find((r) => r.id === id)?.visual)?.id ?? "";
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const BOLINHA: Record<string, string> = { rascunho: "bg-borda-campo", pronto: "bg-controle", postado: "bg-sucesso" };
@@ -69,7 +70,7 @@ export function CalendarioPage() {
   const [erro, setErro] = useState("");
   const [ramo, setRamo] = useState(RAMOS[0].id);
   const [porSemana, setPorSemana] = useState("3");
-  const [visualEscolhido, setVisualEscolhido] = useState("");
+  const [visualEscolhido, setVisualEscolhido] = useState(() => visualDoRamo(RAMOS[0].id));
   // Distância mínima: um clique abre o post, só arrastar de verdade move.
   const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }));
 
@@ -205,7 +206,7 @@ export function CalendarioPage() {
           <div className="mt-4 space-y-4">
             <label className="block">
               <span className="rotulo">Ramo</span>
-              <select className="campo" value={ramo} onChange={(e) => setRamo(e.target.value)}>
+              <select className="campo" value={ramo} onChange={(e) => { setRamo(e.target.value); setVisualEscolhido(visualDoRamo(e.target.value)); }}>
                 {RAMOS.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
               </select>
             </label>

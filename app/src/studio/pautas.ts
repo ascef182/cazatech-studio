@@ -6,8 +6,13 @@ import { type Slide } from "./opcoes";
 const T = { lista: 0, passos: 1, mito: 2, antes: 3, erros: 4, frase: 5, historia: 6, perguntas: 7, comparativo: 8, bastidores: 9 };
 type Pauta = [keyof typeof T, string];
 
-export const RAMOS: { id: string; nome: string; hashtags: string; pautas: Pauta[] }[] = [
-  { id: "estetica", nome: "Estética", hashtags: "#estetica #cuidadoscomapele #autocuidado", pautas: [
+// `visual` é o estilo sugerido ao escolher o ramo.
+export const RAMOS: { id: string; nome: string; hashtags: string; visual?: string; pautas: Pauta[] }[] = [
+  { id: "criador", nome: "Criação de conteúdo", visual: "Manchete", hashtags: "#criadordeconteudo #conteudo #socialmedia", pautas: [
+    ["lista", "3 ganchos para começar um vídeo"], ["erros", "Erros de quem grava e não publica"], ["passos", "Como planejar uma semana em uma tarde"],
+    ["bastidores", "O que existe por trás de um post"], ["mito", "Precisa de câmera cara para começar?"], ["antes", "Um roteiro antes e depois de enxugado"],
+    ["historia", "O dia em que quase parei de postar"], ["comparativo", "Carrossel ou vídeo curto"], ["frase", "Constância vence inspiração"], ["perguntas", "O que mais me perguntam sobre criar conteúdo"] ] },
+  { id: "estetica", nome: "Clínica e estética", visual: "Clínica", hashtags: "#estetica #cuidadoscomapele #autocuidado", pautas: [
     ["lista", "3 cuidados com a pele antes de dormir"], ["mito", "Protetor solar em dia nublado: precisa?"], ["perguntas", "Dúvidas antes da primeira avaliação"],
     ["erros", "Erros na limpeza do rosto em casa"], ["passos", "Como se preparar para o seu atendimento"], ["bastidores", "Como cuidamos da higiene dos materiais"],
     ["comparativo", "Hidratante em creme ou em gel"], ["historia", "Por que escolhi trabalhar com estética"], ["frase", "Cuidado também é constância"], ["lista", "O que evitar depois de um procedimento"] ] },
@@ -15,7 +20,7 @@ export const RAMOS: { id: string; nome: string; hashtags: string; pautas: Pauta[
     ["lista", "3 formas de lembrar de beber água"], ["mito", "Carboidrato à noite: o que se sabe"], ["passos", "Como montar o prato do almoço"],
     ["erros", "Erros comuns na leitura de rótulos"], ["perguntas", "O que acontece na primeira consulta"], ["comparativo", "Fruta inteira ou suco"],
     ["bastidores", "Como organizo a semana de atendimentos"], ["historia", "O que me levou à nutrição"], ["frase", "Comer bem cabe na vida real"], ["lista", "Lanches práticos para levar"] ] },
-  { id: "imobiliaria", nome: "Imobiliária", hashtags: "#imoveis #corretordeimoveis #casapropria", pautas: [
+  { id: "imobiliaria", nome: "Imobiliária", visual: "Imobiliária", hashtags: "#imoveis #corretordeimoveis #casapropria", pautas: [
     ["passos", "Do primeiro contato à entrega das chaves"], ["erros", "Erros ao visitar um imóvel"], ["lista", "3 coisas para conferir na vistoria"],
     ["perguntas", "Dúvidas sobre financiamento"], ["comparativo", "Alugar ou comprar"], ["mito", "Imóvel novo não precisa de vistoria?"],
     ["bastidores", "Como preparamos um imóvel para fotos"], ["historia", "A busca por uma casa que marcou a equipe"], ["antes", "Um ambiente antes e depois de organizado"], ["frase", "Escolher casa é escolher rotina"] ] },
