@@ -10,7 +10,7 @@ import { ELEMENTOS, type Elemento } from "../studio/elementos";
 import { type CarrosselDaIA } from "../studio/ia/carrossel";
 import { PROVEDORES, SOBRE_O_PROVEDOR, type Provedor } from "../studio/ia/opcoes";
 import { PROMPTS } from "../studio/ia/prompts";
-import { type Formato, type Slide } from "../studio/opcoes";
+import { type Camada, type Formato, type Slide } from "../studio/opcoes";
 import { enviarImagem } from "./imagens";
 import { removerFundo } from "./recorte";
 import { Chave } from "./ui";
@@ -71,6 +71,28 @@ function vestir(da: CarrosselDaIA["slides"], estilo: Estilo, marca: string): Sli
   });
 }
 
+// Uma imagem nova em cada slide: na moldura de foto, no lugar do objeto 3D ou, sem os dois, ao fundo.
+async function ilustrar(slide: Slide, descricao: string): Promise<void> {
+  const camadas = slide.camadas ?? [];
+  const alvo = slide.fundo === "imagem" ? undefined : (camadas.find((c) => c.tipo === "foto") ?? camadas.find((c) => c.tipo === "elemento"));
+  if (!alvo) {
+    const fundo = await fotoDaIa(`${descricao}, com área livre para texto`, "retrato", false);
+    const { id } = await enviarImagem(fundo, "fundo");
+    Object.assign(slide, { fundo: "imagem", imagem: id, veu: Math.max(slide.veu ?? 0, 60), corFundo: undefined, corTexto: undefined });
+    return;
+  }
+  let recorte = alvo.tipo === "elemento" || !!alvo.recorte;
+  let arquivo = await fotoDaIa(descricao, "retrato", recorte);
+  if (recorte) arquivo = await removerFundo(arquivo).catch(() => ((recorte = false), arquivo));
+  const { id: imagem } = await enviarImagem(arquivo, "foto");
+  const { id, x, y, w, h, giro, opacidade, sombra, atras } = alvo;
+  const foto: Camada =
+    alvo.tipo === "foto"
+      ? { ...alvo, imagem, recorte, zoom: undefined, foco: undefined }
+      : { id, x, y, w, h, giro, opacidade, sombra, atras, tipo: "foto", imagem, recorte, raio: recorte ? 0 : 36 };
+  slide.camadas = camadas.map((c) => (c === alvo ? foto : c));
+}
+
 export function CriarComIa({ brandId, marca }: { brandId?: string; marca?: string }) {
   const chave = useQuery(getIa);
   const navegar = useNavigate();
@@ -104,15 +126,6 @@ export function CriarComIa({ brandId, marca }: { brandId?: string; marca?: strin
     );
   }
 
-  // Diz antes o que o visual escolhido usa, para ninguém esperar o que ele não tem.
-  const doVisual = ESTILOS.find((e) => e.nome === nomeDoEstilo)!.montar().flatMap((s) => [...(s.camadas ?? []).map((c) => c.tipo as string), s.fundo === "imagem" ? "fundo" : ""]);
-  const molduras = doVisual.filter((t) => t === "foto").length;
-  const imagens = molduras
-    ? `Este visual tem fotos: ligue "Gerar também as fotos" para a IA criar fotos do seu tema; desligado, entram fotos de exemplo.`
-    : doVisual.includes("elemento")
-      ? "Este visual usa objetos 3D, que a IA escolhe conforme o tema, sem custo de imagem."
-      : "Este visual usa fotos de fundo de exemplo; troque pelas suas no editor.";
-
   async function criar(evento: FormEvent) {
     evento.preventDefault();
     if (!brandId) return navegar(routes.MarcaRoute.to);
@@ -130,28 +143,24 @@ export function CriarComIa({ brandId, marca }: { brandId?: string; marca?: strin
       const resposta = await gerar<CarrosselDaIA>("gerar-carrossel-ia", { tema, quantos: Math.min(10, estilo.montar().length) }, 130);
       const slides = vestir(resposta.slides, estilo, marca ?? "Sua marca");
       let falha = "";
-      if (comFotos && molduras) {
-        const comMoldura = slides.flatMap((s, i) => (s.camadas?.some((c) => c.tipo === "foto") ? [i] : []));
-        for (const [n, i] of comMoldura.entries()) {
-          setAndamento(`Criando a foto ${n + 1} de ${comMoldura.length}…`);
-          const moldura = slides[i].camadas!.find((c) => c.tipo === "foto")!;
-          if (moldura.tipo !== "foto") continue;
+      if (comFotos) {
+        let seguidas = 0;
+        for (const [i, slide] of slides.entries()) {
+          setAndamento(`Criando a imagem ${i + 1} de ${slides.length}…`);
           try {
-            let arquivo = await fotoDaIa(resposta.slides[i].foto || resposta.slides[i].titulo, "retrato", !!moldura.recorte);
-            let recorte = !!moldura.recorte;
-            if (recorte) arquivo = await removerFundo(arquivo).catch(() => ((recorte = false), arquivo));
-            Object.assign(moldura, { imagem: (await enviarImagem(arquivo, "foto")).id, recorte, zoom: undefined, foco: undefined });
+            await ilustrar(slide, resposta.slides[i].foto || resposta.slides[i].titulo);
+            seguidas = 0;
           } catch (x) {
-            // Quase sempre é falta de acesso a imagens: não insiste, para não gastar à toa.
             falha = motivo(x);
-            break;
+            // Duas falhas seguidas costumam ser falta de créditos ou de acesso: não insiste.
+            if (++seguidas === 2) break;
           }
         }
       }
       setAndamento("Montando o carrossel…");
       const novo = await criarCarrossel({ brandId, title: resposta.nome || "Carrossel com IA", format: "retrato", status: "rascunho", date: null, caption: resposta.legenda, slides });
       if (!falha) return navegar(routes.EditorRoute.build({ params: { id: novo.id } }));
-      setAviso(`Os textos ficaram prontos, mas as fotos pararam: ${falha}`);
+      setAviso(`Os textos ficaram prontos, mas nem todas as imagens saíram: ${falha}`);
       setPronto(novo.id);
     } catch (x) {
       setAviso(motivo(x));
@@ -182,10 +191,10 @@ export function CriarComIa({ brandId, marca }: { brandId?: string; marca?: strin
             {ESTILOS.map((e) => <option key={e.nome}>{e.nome}</option>)}
           </select>
         </label>
-        {molduras > 0 && <div className="min-w-60"><Chave rotulo="Gerar também as fotos" ligada={comFotos} aoMudar={setComFotos} /></div>}
+        <div className="min-w-60"><Chave rotulo="Criar uma imagem por slide" ligada={comFotos} aoMudar={setComFotos} /></div>
         <button className="btn btn-primaria ml-auto" disabled={!!andamento}>{andamento || "Criar carrossel"}</button>
       </div>
-      <p className="text-titulo text-sm">{imagens}</p>
+      <p className="text-titulo text-sm">{comFotos ? "A IA cria uma imagem para cada slide, e cada imagem pode ser cobrada." : "Entram as imagens de exemplo do visual, sem custo de imagem."}</p>
       <p className="text-xs">
         Usa a sua chave do {SOBRE_O_PROVEDOR[chave.data.provedor].nome}: o tema, o nome, o ramo e o tom da marca são enviados a ele, e o uso pode ser cobrado. Revise tudo antes de publicar.
       </p>
