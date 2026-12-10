@@ -6,6 +6,7 @@ import { ELEMENTOS, type Acabamento, type Elemento } from "../studio/elementos";
 import { fotoPronta } from "../studio/fotos";
 import { type ImagemSalva } from "../studio/operations";
 import { BOTOES, FONTES, FORMAS, FUNDOS, LAYOUTS, MAXIMO_DE_CAMADAS, NOMES_DE_FONTE, PECAS, type Camada, type DadosDaMarca, type Fonte, type Imagens, type Slide } from "../studio/opcoes";
+import { emOrdem, reordenar, type Ordem } from "../studio/ordem";
 import { Galeria } from "./galeria";
 import { enviarImagem } from "./imagens";
 import { Chave, Deslizante } from "./ui";
@@ -218,13 +219,9 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
     mudar({ camadas: camadas.filter((c) => c.id !== selecionada) });
     selecionar(null);
   };
-  function mover(passo: number) {
-    const i = camadas.findIndex((c) => c.id === selecionada);
-    const copia = [...camadas];
-    [copia[i], copia[i + passo]] = [copia[i + passo], copia[i]];
-    mudar({ camadas: copia });
-  }
-  const posicao = camadas.findIndex((c) => c.id === selecionada);
+  const mover = (ordem: Ordem) => mudar({ camadas: reordenar(camadas, selecionada!, ordem) });
+  const pilha = emOrdem(camadas);
+  const posicao = pilha.findIndex((c) => c.id === selecionada);
 
   // Trocar a imagem de uma camada mantém lugar, giro, sombra e o espaço que ela ocupava.
   function trocar(novo: { tipo: "foto"; imagem: string; raio: number } | { tipo: "elemento"; elemento: Elemento; acabamento: Acabamento }, largura: number, altura: number) {
@@ -315,7 +312,7 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
 
       {camadas.length ? (
         <ul className="space-y-1" aria-label="Camadas, da frente para trás">
-          {[...camadas].reverse().map((c) => (
+          {pilha.toReversed().map((c) => (
             <li key={c.id}>
               <button type="button" aria-pressed={c.id === selecionada} onClick={() => selecionar(c.id)} className={`w-full truncate rounded-lg px-3 py-2 text-left text-sm ${c.id === selecionada ? "bg-primaria text-sobre-primaria font-bold" : "bg-superficie"}`}>
                 {c.tipo === "texto" ? c.texto || "Texto vazio" : c.tipo === "elemento" ? `3D: ${ELEMENTOS[c.elemento][0]}` : c.tipo === "forma" ? NOMES_DE_FORMA[c.forma] : c.tipo === "peca" ? NOMES_DE_PECA[c.peca] : NOMES_DE_CAMADA[c.tipo]}
@@ -331,8 +328,8 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
       {atual && (
         <div className="border-borda space-y-4 border-t pt-4">
           <div className="flex justify-end gap-1">
-            <button type="button" className="btn btn-texto btn-icone" aria-label="Trazer para frente" disabled={posicao === camadas.length - 1} onClick={() => mover(1)}><ArrowUp size={16} aria-hidden="true" /></button>
-            <button type="button" className="btn btn-texto btn-icone" aria-label="Enviar para trás" disabled={posicao === 0} onClick={() => mover(-1)}><ArrowDown size={16} aria-hidden="true" /></button>
+            <button type="button" className="btn btn-texto btn-icone" aria-label="Avançar uma camada" disabled={posicao === camadas.length - 1 && !pilha[posicao]?.atras} onClick={() => mover("avancar")}><ArrowUp size={16} aria-hidden="true" /></button>
+            <button type="button" className="btn btn-texto btn-icone" aria-label="Recuar uma camada" disabled={posicao === 0 && !!pilha[0]?.atras} onClick={() => mover("recuar")}><ArrowDown size={16} aria-hidden="true" /></button>
             <button type="button" className="btn btn-texto btn-icone" aria-label="Apagar camada" onClick={remover}><Trash2 size={16} aria-hidden="true" /></button>
           </div>
           {(atual.tipo === "foto" || atual.tipo === "elemento") && (
@@ -392,6 +389,7 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
           <Deslizante rotulo="Sombra" valor={atual.sombra} aoMudar={(sombra) => alterar({ sombra })} />
           <Deslizante rotulo="Giro" min={-180} max={180} valor={atual.giro} aoMudar={(giro) => alterar({ giro })} />
           <Chave rotulo="Atrás do texto do modelo" ligada={atual.atras} aoMudar={(atras) => alterar({ atras })} />
+          <Chave rotulo="Travar no lugar" ligada={!!atual.travada} aoMudar={(travada) => alterar({ travada })} />
         </div>
       )}
     </>

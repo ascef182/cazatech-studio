@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, type ReactNode } from "react";
-import { carregarFontes, desenhar, type Opcoes } from "../studio/desenho";
+import { carregarFontes, desenhar, type Caixas, type Opcoes } from "../studio/desenho";
 import { carregarElementos } from "../studio/elementos";
 import { carregarFotos } from "../studio/fotos";
 import { type Slide } from "../studio/opcoes";
@@ -7,12 +7,15 @@ import { type Slide } from "../studio/opcoes";
 export const MARCA_DE_EXEMPLO = { name: "Sua marca", handle: "@suamarca", color: "#DB2777", theme: "claro", font: "moderna", logoId: null };
 
 // `memo`: ao arrastar uma camada, só o slide que mudou é redesenhado.
-export const Tela = memo(function Tela({ slide, largura = 360, className = "", ...opcoes }: { slide: Slide; largura?: number; className?: string } & Opcoes) {
+export const Tela = memo(function Tela({ slide, largura = 360, className = "", aoDesenhar, ...opcoes }: { slide: Slide; largura?: number; className?: string; aoDesenhar?: (caixas: Caixas) => void } & Opcoes) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let vivo = true;
     Promise.all([carregarFontes(), carregarElementos([slide]), carregarFotos([slide])]).then(() => {
-      if (vivo && ref.current) desenhar(ref.current, slide, opcoes, largura);
+      if (vivo && ref.current) {
+        const caixas = desenhar(ref.current, slide, opcoes, largura);
+        aoDesenhar?.(caixas);
+      }
     });
     return () => {
       vivo = false;

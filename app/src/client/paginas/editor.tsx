@@ -6,7 +6,7 @@ import { atualizarCarrossel, getMinhaMarca, obterCarrossel, useQuery } from "was
 import { Link, routes } from "wasp/client/router";
 import { adaptarAoFormato } from "../../studio/estilos";
 import { baixarPdf, baixarSlide, baixarZip } from "../../studio/exportar";
-import { MAXIMO_DE_CAMADAS, FORMATOS, VERSAO_ABERTA, type Camada, type DadosDaMarca, type Formato, type Slide } from "../../studio/opcoes";
+import { MAXIMO_DE_CAMADAS, FORMATOS, VERSAO_ABERTA, type Camada, type DadosDaMarca, type Formato, type Slide, type TextoDoSlide } from "../../studio/opcoes";
 import { TrocarEstilo } from "../estilo";
 import { enviarImagem, useImagens } from "../imagens";
 import { removerFundo } from "../recorte";
@@ -101,6 +101,7 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
   const [preparando, setPreparando] = useState("");
   const [copiada, setCopiada] = useState(false);
   const [trocandoEstilo, setTrocandoEstilo] = useState(false);
+  const [aba, setAba] = useState("texto");
   const ativo = Math.min(ativoPedido, slides.length - 1);
   const slide = slides[ativo];
   const { lista, imagens } = useImagens();
@@ -129,10 +130,6 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
   const mudar = (parte: Partial<Slide>) => mudarSlides((atuais) => atuais.map((s, i) => (i === ativo ? { ...s, ...parte } : s)));
   const mudarCamada = (id: string, parte: Partial<Camada>) =>
     mudarSlides((atuais) => atuais.map((s, i) => (i === ativo ? { ...s, camadas: s.camadas?.map((c) => (c.id === id ? ({ ...c, ...parte } as Camada) : c)) } : s)));
-  const removerCamada = (id: string) => {
-    mudar({ camadas: slide.camadas?.filter((c) => c.id !== id) });
-    setSelecionada(null);
-  };
   const ir = (i: number) => {
     setAtivo(i);
     setSelecionada(null);
@@ -157,6 +154,10 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
       return copia;
     });
     ir(ativo + passo);
+  }
+  function editarTexto(campo: TextoDoSlide) {
+    setAba("texto");
+    setTimeout(() => document.querySelector<HTMLTextAreaElement>(`textarea[name="${campo}"]`)?.focus(), 60);
   }
   // Recebe uma foto da pessoa. Em moldura de recorte, o fundo sai antes de guardar.
   async function receberFoto(arquivo: Blob | HTMLImageElement, alvo: string | null, cortar = false) {
@@ -240,7 +241,7 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <section className="cartao flex min-h-0 min-w-0 flex-col gap-3 !p-3" aria-label="Pré-visualização">
           <div className="bg-superficie h-[56vh] min-h-0 rounded-xl p-4 lg:h-auto lg:flex-1">
-            <Palco slide={slide} {...opcoes} indice={ativo} selecionada={selecionada} aoSelecionar={setSelecionada} aoMudar={mudarCamada} aoRemover={removerCamada} aoReceberFoto={receberFoto} />
+            <Palco slide={slide} {...opcoes} indice={ativo} selecionada={selecionada} aoSelecionar={setSelecionada} aoMudar={mudarCamada} aoMudarSlide={mudar} aoReceberFoto={receberFoto} aoEditarTexto={editarTexto} />
           </div>
           <div className="flex flex-none items-center gap-2 overflow-x-auto p-1">
             {slides.map((s, i) => (
@@ -263,6 +264,8 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
             </div>
           </div>
           <Abas
+            ativa={aba}
+            aoMudar={setAba}
             abas={[
               { id: "texto", nome: "Texto", conteudo: <AbaTexto slide={slide} mudar={mudar} /> },
               { id: "estilo", nome: "Estilo", conteudo: <AbaEstilo slide={slide} marca={marca} fotos={fotos} mudar={mudar} aoErrar={setErro} aplicarATodos={aplicarATodos} trocarEstilo={() => setTrocandoEstilo(true)} /> },

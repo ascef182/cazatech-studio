@@ -3,9 +3,9 @@ import { Dialog, Slider, Switch, Tabs } from "radix-ui";
 import { X } from "lucide-react";
 import { type ReactNode } from "react";
 
-export function Abas({ abas }: { abas: { id: string; nome: string; conteudo: ReactNode }[] }) {
+export function Abas({ abas, ativa, aoMudar }: { abas: { id: string; nome: string; conteudo: ReactNode }[]; ativa?: string; aoMudar?: (id: string) => void }) {
   return (
-    <Tabs.Root defaultValue={abas[0].id}>
+    <Tabs.Root defaultValue={abas[0].id} value={ativa} onValueChange={aoMudar}>
       <Tabs.List className="segmentado flex w-full">
         {abas.map((a) => (
           <Tabs.Trigger key={a.id} value={a.id} className="text-texto data-[state=active]:text-titulo data-[state=active]:shadow-suave flex-1 data-[state=active]:bg-white data-[state=active]:font-bold">
