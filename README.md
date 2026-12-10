@@ -1,11 +1,102 @@
-# <YOUR_APP_NAME>
+# CazaTech Studio
 
-This project is based on [Open Saas](https://opensaas.sh) template and consists of three main dirs:
+Gerador de carrosséis para Instagram e LinkedIn, em português. Escolha o ramo, aplique a sua marca, gere um mês de posts, arraste no calendário e baixe tudo. **Funciona sem inteligência artificial** e roda no seu computador.
 
-1. `app` - Your web app, built with [Wasp](https://wasp.sh).
-2. `e2e-tests` - [Playwright](https://playwright.dev/) tests for your Wasp web app.
-3. `blog` - Your blog / docs, built with [Astro](https://docs.astro.build) based on [Starlight](https://starlight.astro.build/) template.
+> Projeto em construção, aberto para testes. Encontrou um problema ou sentiu falta de algo? [Abra uma issue](../../issues).
 
-To set up payments, see the [payment integrations guide](https://docs.opensaas.sh/guides/payment-integrations/).
+## O que já dá para fazer
 
-For more details, check READMEs of each respective directory!
+- **Minha marca:** nome, @, cor, fonte e logo, aplicados a todos os carrosséis.
+- **Modelos:** 10 tipos (lista de dicas, passo a passo, mito ou verdade, antes e depois, erros comuns, citação, storytelling, perguntas frequentes, comparativo e bastidores) e modelos por ramo.
+- **Editor:** 6 layouts, fundos (cor, gradiente, formas ou sua foto), camadas livres de texto, foto e formas, sombra, véu, rodapé, desfazer e refazer.
+- **Formatos:** 4:5, 1:1, 9:16 e PDF para LinkedIn.
+- **Calendário:** "Gerar mês" com pautas de 6 ramos, arrastar para mudar o dia, status e legenda de cada post.
+- **Download:** PNG por slide, ZIP do carrossel, PDF e ZIP do mês inteiro com as legendas.
+
+## Instalar e rodar
+
+Você precisa de:
+
+| Programa | Versão | Para quê |
+|---|---|---|
+| [Node.js](https://nodejs.org) | 26.15.0 (mínimo 24.22.1) | rodar o app |
+| [Docker](https://www.docker.com) | atual | banco de dados local |
+| [Wasp](https://wasp.sh) | 0.26.1 | framework do projeto |
+
+No Windows, use o [WSL](https://learn.microsoft.com/windows/wsl/install).
+
+```bash
+git clone https://github.com/ascef182/cazatech-studio.git
+cd cazatech-studio/app
+
+npm i -g @wasp.sh/wasp-cli@0.26.1
+cp .env.server.example .env.server
+docker compose up -d --wait      # banco acessível só pelo seu computador
+wasp db migrate-dev
+wasp start
+```
+
+Abra http://localhost:3000 e crie sua conta.
+
+**Importante:** rodando no seu computador, nenhum e-mail é enviado. O **link de confirmação aparece no terminal** onde você rodou `wasp start`. Copie e abra no navegador.
+
+Se a porta 3000 estiver ocupada: `wasp start --client-port 3200`.
+
+## Como é construído
+
+| Parte | Tecnologia |
+|---|---|
+| Estrutura full-stack | [Wasp](https://wasp.sh), a partir do template [Open SaaS](https://github.com/wasp-lang/open-saas) |
+| Interface | React, Tailwind, componentes no padrão shadcn sobre [Radix](https://www.radix-ui.com) |
+| Arrastar e soltar | [dnd kit](https://dndkit.com) |
+| Banco | PostgreSQL com Prisma |
+| Desenho dos slides | `<canvas>` do navegador |
+
+```
+app/
+  main.wasp.ts          configuração do app
+  schema.prisma         usuário, marca, carrossel e imagem
+  src/studio/           regras do estúdio
+    desenho.ts          desenha um slide no canvas
+    exportar.ts         PNG, ZIP e PDF, gerados no navegador
+    modelos.ts          os modelos de carrossel
+    pautas.ts           temas por ramo e "gerar mês"
+    esquemas.ts         validação de tudo que chega ao servidor
+    operations.ts       leitura e gravação, sempre filtradas pelo dono
+  src/client/           telas
+  src/server/           limites de pedidos e CORS
+  tests/seguranca.mjs   ataques automatizados contra o servidor local
+```
+
+### Decisões que guiam o projeto
+
+- **A prévia é o arquivo final.** A mesma função desenha a miniatura, o editor e o PNG baixado. Nada de HTML de usuário na tela.
+- **Útil sem IA.** A IA virá como opção, com a chave da própria pessoa.
+- **Simples antes de completo.** O que não ajuda a publicar um carrossel fica de fora.
+- **Segurança desde o começo.** Cada operação confere o dono; entradas são validadas; imagens são reprocessadas e conferidas. Detalhes em [app/docs/SEGURANCA.md](app/docs/SEGURANCA.md).
+
+## Testar a segurança
+
+Com o app rodando em outra janela, gravando a saída num arquivo:
+
+```bash
+cd app
+wasp start --client-port 3200 | tee /tmp/studio.log
+# em outro terminal:
+LOG_SERVIDOR=/tmp/studio.log node tests/seguranca.mjs
+```
+
+## Roteiro
+
+- [x] Contas, marca, modelos, editor e exportação
+- [x] Camadas livres e calendário do mês
+- [ ] Fotos recortadas em alta, destaque de palavras e texto gigante ao fundo
+- [ ] Fundos com luz e granulado, enfeites e cabeçalho fixo
+- [ ] Modelos de alto impacto (objeto 3D, tecnologia, produto)
+- [ ] Alinhar e selecionar várias camadas, recortar, filtros e remover fundo
+- [ ] IA com chave própria (Gemini, OpenAI e Anthropic)
+- [ ] Roteiros de vídeo
+
+## Licença
+
+[MIT](LICENSE). Pode usar, estudar, modificar e vender. O nome e o logotipo da CazaTech continuam sendo da CazaTech.
