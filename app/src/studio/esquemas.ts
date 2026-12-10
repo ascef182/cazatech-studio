@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { FONTES, FUNDOS, LAYOUTS, MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_CAMADAS } from "./opcoes";
+import { FONTES, FORMAS, FUNDOS, LAYOUTS, MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_CAMADAS } from "./opcoes";
 
 const texto = (max: number) => z.string().trim().max(max);
 export const id = z.string().uuid();
@@ -25,6 +25,7 @@ export const imagemSchema = z.strictObject({
 });
 
 const cor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const corOuMarca = z.union([cor, z.literal("marca")]);
 const fonte = z.enum(Object.keys(FONTES) as [keyof typeof FONTES]);
 const entre = (min: number, max: number) => z.number().min(min).max(max);
 const base = {
@@ -39,9 +40,9 @@ const base = {
   atras: z.boolean(),
 };
 const camadaSchema = z.discriminatedUnion("tipo", [
-  z.strictObject({ ...base, tipo: z.literal("texto"), texto: texto(280), fonte, tamanho: entre(12, 320), peso: z.union([z.literal(300), z.literal(500), z.literal(700)]), cor, alinhar: z.enum(["left", "center", "right"]) }),
+  z.strictObject({ ...base, tipo: z.literal("texto"), texto: texto(280), fonte, tamanho: entre(12, 320), peso: z.union([z.literal(300), z.literal(500), z.literal(700)]), cor: corOuMarca, alinhar: z.enum(["left", "center", "right"]), caixa: corOuMarca.optional() }),
   z.strictObject({ ...base, tipo: z.literal("foto"), imagem: id, raio: entre(0, 1080), brilho: entre(0, 100).optional() }),
-  z.strictObject({ ...base, tipo: z.literal("forma"), forma: z.enum(["retangulo", "elipse"]), cor, raio: entre(0, 1080) }),
+  z.strictObject({ ...base, tipo: z.literal("forma"), forma: z.enum(FORMAS), cor: corOuMarca, raio: entre(0, 1080) }),
 ]);
 
 const slideSchema = z.strictObject({
@@ -61,6 +62,8 @@ const slideSchema = z.strictObject({
   camadas: z.array(camadaSchema).max(MAXIMO_DE_CAMADAS).optional(),
   caixaAlta: z.boolean().optional(),
   gigante: z.strictObject({ texto: texto(30), contorno: z.boolean() }).optional(),
+  granulado: z.boolean().optional(),
+  cabecalho: z.strictObject({ mostrar: z.boolean(), texto: texto(60) }).optional(),
 });
 
 const campos = {

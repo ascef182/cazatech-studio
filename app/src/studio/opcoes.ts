@@ -1,6 +1,6 @@
 // Usado pelo servidor (validação) e pelo navegador (desenho).
-export const FUNDOS = ["liso", "cor", "gradiente", "manchas", "aneis", "imagem"] as const;
-export const LAYOUTS = ["base", "centro", "destaque", "numero", "citacao", "dividido"] as const;
+export const FUNDOS = ["noite", "papel", "liso", "cor", "gradiente", "manchas", "aneis", "imagem"] as const;
+export const LAYOUTS = ["topo", "base", "centro", "destaque", "numero", "citacao", "dividido"] as const;
 // Versão aberta (rodando no seu computador): sem planos e sem marca d'água.
 // Mude para `false` numa versão hospedada com teste grátis.
 export const VERSAO_ABERTA: boolean = true;
@@ -50,7 +50,11 @@ export type Slide = {
   camadas?: Camada[];
   caixaAlta?: boolean;
   gigante?: { texto: string; contorno: boolean };
+  granulado?: boolean;
+  cabecalho?: { mostrar: boolean; texto: string };
 };
+
+export const FORMAS = ["retangulo", "elipse", "brilho", "anel", "esfera"] as const;
 
 export type Fonte = keyof typeof FONTES;
 type Base = {
@@ -72,9 +76,11 @@ export type CamadaDeTexto = Base & {
   peso: 300 | 500 | 700;
   cor: string;
   alinhar: "left" | "center" | "right";
+  // Fundo em pílula atrás do texto; "marca" acompanha a cor da marca.
+  caixa?: string;
 };
 export type CamadaDeFoto = Base & { tipo: "foto"; imagem: string; raio: number; brilho?: number };
-export type CamadaDeForma = Base & { tipo: "forma"; forma: "retangulo" | "elipse"; cor: string; raio: number };
+export type CamadaDeForma = Base & { tipo: "forma"; forma: (typeof FORMAS)[number]; cor: string; raio: number };
 export type Camada = CamadaDeTexto | CamadaDeFoto | CamadaDeForma;
 export type DadosDaMarca = { name: string; handle: string; color: string; theme: string; font: string; logoId: string | null };
 export type Imagens = Map<string, HTMLImageElement>;

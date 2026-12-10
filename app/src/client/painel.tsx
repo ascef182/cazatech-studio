@@ -7,8 +7,8 @@ import { FONTES, FUNDOS, LAYOUTS, MAXIMO_DE_CAMADAS, NOMES_DE_FONTE, type Camada
 import { enviarImagem } from "./imagens";
 import { Chave, Deslizante } from "./ui";
 
-const NOMES_DE_FUNDO = { liso: "Liso", cor: "Cor da marca", gradiente: "Gradiente", manchas: "Manchas", aneis: "Anéis", imagem: "Minha imagem" };
-const NOMES_DE_LAYOUT = { base: "Texto embaixo", centro: "Centralizado", destaque: "Título grande", numero: "Número em destaque", citacao: "Citação", dividido: "Dividido em dois" };
+const NOMES_DE_FUNDO = { noite: "Noite com luz", papel: "Claro suave", liso: "Liso", cor: "Cor da marca", gradiente: "Gradiente", manchas: "Manchas", aneis: "Anéis", imagem: "Minha imagem" };
+const NOMES_DE_LAYOUT = { topo: "Texto em cima", base: "Texto embaixo", centro: "Centralizado", destaque: "Título grande", numero: "Número em destaque", citacao: "Citação", dividido: "Dividido em dois" };
 const CAMPOS = [
   { chave: "chamada", rotulo: "Chamada", max: 60, linhas: 1 },
   { chave: "titulo", rotulo: "Título", max: 140, linhas: 3 },
@@ -98,6 +98,14 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos }
       <Escolha rotulo="Fonte do título" valor={slide.fonteTitulo ?? ""} opcoes={[["", "A da marca"], ...(Object.keys(FONTES) as Fonte[]).map((f) => [f, NOMES_DE_FONTE[f]] as [Fonte, string])]} aoMudar={(f) => mudar({ fonteTitulo: f || undefined })} />
       <Cor rotulo={slide.corTexto ? "Cor do texto" : "Cor do texto (automática)"} valor={slide.corTexto ?? "#17141f"} aoMudar={(corTexto) => mudar({ corTexto })} />
       {slide.corTexto && <button type="button" className="btn btn-texto" onClick={() => mudar({ corTexto: undefined })}>Voltar à cor automática</button>}
+      <Chave rotulo="Granulado no fundo" ligada={!!slide.granulado} aoMudar={(granulado) => mudar({ granulado })} />
+      <Chave rotulo="Número e assinatura no topo" ligada={!!slide.cabecalho?.mostrar} aoMudar={(mostrar) => mudar({ cabecalho: { mostrar, texto: slide.cabecalho?.texto ?? "" } })} />
+      {slide.cabecalho?.mostrar && (
+        <label className="block">
+          <span className="rotulo">Linha do topo</span>
+          <input className="campo" maxLength={60} placeholder="Ex.: Design, sites e automações" value={slide.cabecalho.texto} onChange={(e) => mudar({ cabecalho: { mostrar: true, texto: e.target.value } })} />
+        </label>
+      )}
       <Chave rotulo="Título em maiúsculas" ligada={!!slide.caixaAlta} aoMudar={(caixaAlta) => mudar({ caixaAlta })} />
       <label className="block">
         <span className="rotulo">Palavra gigante ao fundo</span>
@@ -127,7 +135,7 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
   const cheio = camadas.length >= MAXIMO_DE_CAMADAS;
   // Cada camada nova nasce um pouco deslocada, para não esconder a anterior.
   const base = () => ({ id: crypto.randomUUID(), x: 270 + (camadas.length % 5) * 48, y: 480 + (camadas.length % 5) * 96, w: 540, h: 360, giro: 0, opacidade: 100, sombra: 0, atras: false });
-  const fundoEscuro = slide.fundo === "imagem" || slide.fundo === "cor" || (slide.veu ?? 0) > 40 || marca.theme === "escuro";
+  const fundoEscuro = slide.fundo === "noite" || slide.fundo === "imagem" || slide.fundo === "cor" || (slide.veu ?? 0) > 40 || marca.theme === "escuro";
 
   // A caixa nasce na proporção da imagem, para o recorte não ser cortado.
   function adicionarFoto(imagem: string, largura: number, altura: number) {
@@ -170,11 +178,23 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
             <ImagePlus size={16} aria-hidden="true" />
           </Enviar>
         )}
-        <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "forma", forma: "retangulo", cor: marca.color, raio: 32 })}>
+        <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "forma", forma: "retangulo", cor: "marca", raio: 32 })}>
           <Square size={16} aria-hidden="true" />Retângulo
         </button>
-        <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "forma", forma: "elipse", w: 360, cor: marca.color, raio: 0 })}>
+        <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "forma", forma: "elipse", w: 360, cor: "marca", raio: 0 })}>
           <Circle size={16} aria-hidden="true" />Círculo
+        </button>
+        <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "texto", w: 360, h: 50, texto: "Saiba mais", fonte: (marca.font in FONTES ? marca.font : "moderna") as Fonte, tamanho: 34, peso: 700, cor: "#ffffff", alinhar: "center", caixa: "marca" })}>
+          Etiqueta
+        </button>
+        <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "forma", forma: "brilho", w: 90, h: 90, cor: fundoEscuro ? "#ffffff" : "marca", raio: 0 })}>
+          Estrela
+        </button>
+        <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "forma", forma: "anel", w: 520, h: 520, cor: "marca", raio: 0 })}>
+          Anel 3D
+        </button>
+        <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "forma", forma: "esfera", w: 480, h: 480, cor: "marca", raio: 0 })}>
+          Esfera 3D
         </button>
       </div>
 
@@ -221,8 +241,9 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
               </div>
             </>
           )}
-          {atual.tipo !== "foto" && <Cor rotulo="Cor" valor={atual.cor} aoMudar={(cor) => alterar({ cor })} />}
-          {atual.tipo !== "texto" && !(atual.tipo === "forma" && atual.forma === "elipse") && <Deslizante rotulo="Cantos arredondados" max={300} valor={atual.raio} aoMudar={(raio) => alterar({ raio })} />}
+          {atual.tipo !== "foto" && <Cor rotulo="Cor" valor={atual.cor === "marca" ? marca.color : atual.cor} aoMudar={(cor) => alterar({ cor })} />}
+          {atual.tipo === "texto" && <Chave rotulo="Fundo em pílula" ligada={!!atual.caixa} aoMudar={(ligada) => alterar({ caixa: ligada ? "marca" : undefined, cor: ligada ? "#ffffff" : atual.cor })} />}
+          {atual.tipo !== "texto" && !(atual.tipo === "forma" && atual.forma !== "retangulo") && <Deslizante rotulo="Cantos arredondados" max={300} valor={atual.raio} aoMudar={(raio) => alterar({ raio })} />}
           {atual.tipo === "foto" && <Deslizante rotulo="Brilho na cor da marca" valor={atual.brilho ?? 0} aoMudar={(brilho) => alterar({ brilho })} />}
           <Deslizante rotulo="Opacidade" min={5} valor={atual.opacidade} aoMudar={(opacidade) => alterar({ opacidade })} />
           <Deslizante rotulo="Sombra" valor={atual.sombra} aoMudar={(sombra) => alterar({ sombra })} />

@@ -154,7 +154,7 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
     ir(ativo + passo);
   }
   const aplicarATodos = () =>
-    mudarSlides((s) => s.map(({ ...x }) => ({ ...x, fundo: slide.fundo, imagem: slide.imagem, veu: slide.veu, fonteTitulo: slide.fonteTitulo, corTexto: slide.corTexto, sombraTexto: slide.sombraTexto, caixaAlta: slide.caixaAlta, rodape: slide.rodape })));
+    mudarSlides((s) => s.map(({ ...x }) => ({ ...x, fundo: slide.fundo, imagem: slide.imagem, veu: slide.veu, fonteTitulo: slide.fonteTitulo, corTexto: slide.corTexto, sombraTexto: slide.sombraTexto, caixaAlta: slide.caixaAlta, granulado: slide.granulado, cabecalho: slide.cabecalho, rodape: slide.rodape })));
 
   const pedido = { slides, marca, formato, nome: titulo, imagens };
   async function baixar(fn: () => Promise<unknown>) {

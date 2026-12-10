@@ -107,6 +107,60 @@ function textoGigante(ctx: CanvasRenderingContext2D, { texto, contorno }: NonNul
   ctx.restore();
 }
 
+const escurecer = (hex: string, q: number) => `rgb(${rgb(hex).map((c) => Math.round(c * (1 - q))).join(",")})`;
+
+let grao: HTMLCanvasElement | undefined;
+// Ruído sempre igual: a prévia e o arquivo baixado saem idênticos.
+function granulado(ctx: CanvasRenderingContext2D, H: number) {
+  if (!grao) {
+    grao = document.createElement("canvas");
+    grao.width = grao.height = 256;
+    const g = grao.getContext("2d")!;
+    const dados = g.createImageData(256, 256);
+    let semente = 7;
+    for (let i = 0; i < dados.data.length; i += 4) {
+      semente = (semente * 48271) % 2147483647;
+      const v = semente % 256;
+      dados.data.set([v, v, v, 22], i);
+    }
+    g.putImageData(dados, 0, 0);
+  }
+  ctx.fillStyle = ctx.createPattern(grao, "repeat")!;
+  ctx.fillRect(0, 0, LARGURA, H);
+}
+
+// Formas: as simples são chapadas; esfera e anel ganham volume para servir de objeto principal.
+function desenharForma(ctx: CanvasRenderingContext2D, forma: string, w: number, h: number, raio: number, cor: string) {
+  ctx.beginPath();
+  if (forma === "esfera") {
+    const r = Math.min(w, h) / 2;
+    const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.05, 0, 0, r);
+    g.addColorStop(0, clarear(cor, 0.85));
+    g.addColorStop(0.35, cor);
+    g.addColorStop(0.9, escurecer(cor, 0.75));
+    g.addColorStop(1, escurecer(cor, 0.35));
+    ctx.fillStyle = g;
+    ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (forma === "anel") {
+    const espessura = Math.min(w, h) * 0.2;
+    const g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
+    for (const [ponto, tom] of [[0, clarear(cor, 0.8)], [0.3, cor], [0.55, escurecer(cor, 0.7)], [0.75, clarear(cor, 0.45)], [1, escurecer(cor, 0.5)]] as const) g.addColorStop(ponto, tom);
+    ctx.strokeStyle = g;
+    ctx.lineWidth = espessura;
+    ctx.ellipse(0, 0, Math.max(1, (w - espessura) / 2), Math.max(1, (h - espessura) / 2), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = cor;
+    if (forma === "elipse") ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+    else if (forma === "brilho") {
+      ctx.moveTo(0, -h / 2);
+      for (const [x, y] of [[w / 2, 0], [0, h / 2], [-w / 2, 0], [0, -h / 2]]) ctx.quadraticCurveTo(0, 0, x, y);
+    } else ctx.roundRect(-w / 2, -h / 2, w, h, Math.min(raio, w / 2, h / 2));
+    ctx.fill();
+  }
+}
+
 function mancha(ctx: CanvasRenderingContext2D, x: number, y: number, raio: number, cor: string, a: number) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, raio);
   g.addColorStop(0, alfa(cor, a));
@@ -139,22 +193,29 @@ function desenharCamada(ctx: CanvasRenderingContext2D, c: Camada, escala: number
   };
   const x = -c.w / 2;
   const y = -h / 2;
+  const tom = (valor: string) => (valor === "marca" ? cor : valor);
   if (c.tipo === "texto") {
     sombra();
     ctx.font = fonteDaCamada(c);
-    ctx.fillStyle = c.cor;
     ctx.textBaseline = "top";
     ctx.textAlign = c.alinhar;
     const ancora = c.alinhar === "left" ? x : c.alinhar === "center" ? 0 : -x;
     const marcado = lerDestaques(c.texto);
-    escrever(ctx, quebrar(ctx, marcado.limpo, c.w), marcado, ancora, y, c.tamanho * 1.15, c.cor, cor);
+    const linhas = quebrar(ctx, marcado.limpo, c.w);
+    if (c.caixa) {
+      const maior = Math.max(0, ...linhas.map((l) => ctx.measureText(l).width));
+      const folga = c.tamanho * 0.6;
+      const inicio = c.alinhar === "left" ? x : c.alinhar === "center" ? -maior / 2 : -x - maior;
+      ctx.fillStyle = tom(c.caixa);
+      ctx.beginPath();
+      ctx.roundRect(inicio - folga, y - folga * 0.45, maior + folga * 2, h + folga * 0.7, linhas.length > 1 ? folga : (h + folga) / 2);
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+    }
+    escrever(ctx, linhas, marcado, ancora, y, c.tamanho * 1.15, tom(c.cor), c.caixa ? tom(c.cor) : clarear(cor, 0.25));
   } else if (c.tipo === "forma") {
     sombra();
-    ctx.fillStyle = c.cor;
-    ctx.beginPath();
-    if (c.forma === "elipse") ctx.ellipse(0, 0, c.w / 2, h / 2, 0, 0, Math.PI * 2);
-    else ctx.roundRect(x, y, c.w, h, Math.min(c.raio, c.w / 2, h / 2));
-    ctx.fill();
+    desenharForma(ctx, c.forma, c.w, h, c.raio, tom(c.cor));
   } else {
     const img = imagens?.get(c.imagem);
     if (img) {
@@ -204,8 +265,11 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
   const foto = slide.fundo === "imagem" ? imagens?.get(slide.imagem ?? "") : undefined;
   const veu = slide.veu ?? (foto ? 55 : 0);
   const cheio = slide.fundo === "cor";
-  const escuro = !!foto || veu > 40 || (!cheio && marca.theme === "escuro");
-  const base = cheio ? cor : escuro ? "#121118" : "#FFFFFF";
+  const noite = slide.fundo === "noite";
+  const papel = slide.fundo === "papel";
+  const escuro = !!foto || veu > 40 || noite || (!cheio && !papel && marca.theme === "escuro");
+  // "noite" e "papel" levam um toque da cor da marca no próprio fundo.
+  const base = cheio ? cor : noite ? escurecer(cor, 0.94) : papel ? clarear(cor, 0.95) : escuro ? "#121118" : "#FFFFFF";
   const tintaPadrao = (cheio && veu <= 40 ? !ehClara(cor) : escuro) ? "#FFFFFF" : "#17141F";
   const tinta = slide.corTexto && /^#[0-9a-f]{6}$/i.test(slide.corTexto) ? slide.corTexto : tintaPadrao;
   // Texto de destaque precisa de contraste: escurece cores claras no fundo branco.
@@ -218,6 +282,13 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
   if (foto) {
     const escala = Math.max(LARGURA / foto.width, H / foto.height);
     ctx.drawImage(foto, (LARGURA - foto.width * escala) / 2, (H - foto.height * escala) / 2, foto.width * escala, foto.height * escala);
+  } else if (noite) {
+    mancha(ctx, LARGURA * 0.78, H * 0.42, 720, cor, 0.55);
+    mancha(ctx, LARGURA * 0.1, H * 1.02, 760, cor, 0.42);
+    mancha(ctx, LARGURA * 0.5, -120, 520, cor, 0.2);
+  } else if (papel) {
+    mancha(ctx, LARGURA * 0.5, H * 0.55, 700, "#ffffff", 0.9);
+    mancha(ctx, LARGURA, H, 620, cor, 0.18);
   } else if (slide.fundo === "gradiente") {
     const g = ctx.createLinearGradient(0, 0, LARGURA * 0.4, H);
     g.addColorStop(0, alfa(cor, 0));
@@ -248,6 +319,8 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
     ctx.fillRect(0, 0, LARGURA, H);
   }
 
+  if (slide.granulado) granulado(ctx, H);
+
   const dividido = slide.layout === "dividido";
   const meio = Math.round(H * 0.52);
   if (dividido) {
@@ -262,16 +335,36 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
 
   // Assinatura: logo enviado ou nome da marca
   const logo = imagens?.get(marca.logoId ?? "");
+  const cabecalho = slide.cabecalho?.mostrar ? slide.cabecalho : undefined;
+  if (cabecalho) {
+    ctx.fillStyle = tintaDoTopo;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.font = fonte(700, 30);
+    ctx.fillText(String(indice + 1).padStart(2, "0"), MARGEM, f.topo + 24);
+    ctx.globalAlpha = 0.65;
+    ctx.font = fonte(500, 24);
+    ctx.fillText(cabecalho.texto, MARGEM + 76, f.topo + 24, 520);
+    ctx.globalAlpha = 1;
+    ctx.textBaseline = "top";
+  }
   if (logo) {
-    const escala = Math.min(64 / logo.height, 300 / logo.width);
+    const escala = Math.min(64 / logo.height, (cabecalho ? 220 : 300) / logo.width);
+    const lx = cabecalho ? LARGURA - MARGEM - logo.width * escala : MARGEM;
     // Sobre cor ou foto, uma base branca mantém qualquer logo visível.
     if (cheio || dividido || escuro) {
       ctx.fillStyle = "rgba(255,255,255,0.94)";
       ctx.beginPath();
-      ctx.roundRect(MARGEM - 18, f.topo - 14, logo.width * escala + 36, logo.height * escala + 28, 18);
+      ctx.roundRect(lx - 18, f.topo - 14, logo.width * escala + 36, logo.height * escala + 28, 18);
       ctx.fill();
     }
-    ctx.drawImage(logo, MARGEM, f.topo, logo.width * escala, logo.height * escala);
+    ctx.drawImage(logo, lx, f.topo, logo.width * escala, logo.height * escala);
+  } else if (cabecalho) {
+    ctx.fillStyle = tintaDoTopo;
+    ctx.font = fonte(700, 28);
+    ctx.textAlign = "right";
+    ctx.fillText(marca.name, LARGURA - MARGEM, f.topo + 9, 300);
+    ctx.textAlign = "left";
   } else {
     ctx.fillStyle = dividido || cheio ? tintaDoTopo : cor;
     ctx.beginPath();
@@ -363,6 +456,9 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
     const y = pilha([chamada, grande, sub, botao], { topo: areaTopo + 40, base: areaBase, ancora: "topo", centro: false });
     ctx.fillStyle = destaque;
     ctx.fillRect(MARGEM, y - 40, 120, 12);
+  } else if (slide.layout === "topo") {
+    // Texto em cima, deixando a metade de baixo para o objeto.
+    pilha([chamada, titulo, sub, botao], { topo: areaTopo, base: Math.round(H * 0.56), ancora: "topo", centro: false });
   } else {
     const centro = slide.layout === "centro";
     pilha([chamada, titulo, sub, botao], { ...toda, ancora: centro ? "meio" : "base", centro });
