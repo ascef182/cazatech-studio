@@ -9,6 +9,8 @@ Gerador de carrosséis para Instagram e LinkedIn, em português. Escolha o ramo,
 ## O que já dá para fazer
 
 - **Minha marca:** nome, @, cor, fonte e logo, aplicados a todos os carrosséis.
+- **Para criadores de conteúdo:** Manchete, Colagem criador, Bastidor e Social, com fotos de exemplo para trocar pela sua, notificações, selo, telas e texturas.
+- **Para clínicas e imobiliárias:** modelos prontos com arcos, ficha do imóvel e pautas do ramo.
 - **Estilos:** Editorial, Brutalismo, Colagem retrô e Minimalista premium, com 7 slides e 2 paletas cada. Dá para trocar o estilo de um carrossel pronto sem perder os textos.
 - **Modelos de alto impacto:** Impacto, Objeto em destaque, Tecnologia e Produto, na cor da sua marca.
 - **Modelos de texto:** 10 tipos (lista de dicas, passo a passo, mito ou verdade, antes e depois, erros comuns, citação, storytelling, perguntas frequentes, comparativo e bastidores) e modelos por ramo.
@@ -17,7 +19,7 @@ Gerador de carrosséis para Instagram e LinkedIn, em português. Escolha o ramo,
 - **Sua foto no design:** arraste para cima do slide ou dê dois cliques na foto de exemplo. Aproxime, enquadre e deixe em preto e branco.
 - **Remover o fundo:** acontece no seu computador; a foto não é enviada a nenhum serviço. Funciona melhor com pessoas.
 - **Formatos:** 4:5, 1:1, 9:16 e PDF para LinkedIn.
-- **Calendário:** "Gerar mês" com pautas de 6 ramos e o estilo que você escolher, arrastar para mudar o dia, status e legenda de cada post.
+- **Calendário:** "Gerar mês" com pautas de 7 ramos e o estilo que você escolher, arrastar para mudar o dia, status e legenda de cada post.
 - **Download:** PNG por slide, ZIP do carrossel, PDF e ZIP do mês inteiro com as legendas.
 
 | Editor | Calendário |
@@ -72,7 +74,7 @@ app/
     desenho.ts          desenha um slide no canvas
     exportar.ts         PNG, ZIP e PDF, gerados no navegador
     modelos.ts          os modelos de texto
-    estilos.ts          os modelos de alto impacto
+    estilos*.ts         os estilos visuais e os modelos prontos
     pautas.ts           temas por ramo e "gerar mês"
     esquemas.ts         validação de tudo que chega ao servidor
     operations.ts       leitura e gravação, sempre filtradas pelo dono
@@ -114,6 +116,7 @@ LOG_SERVIDOR=/tmp/studio.log node tests/seguranca.mjs
 - [x] Estilos editorial, brutalismo, colagem retrô e minimalista premium
 - [ ] Instalação de um clique, só com Docker
 - [x] Colocar a própria foto no design, enquadrar e remover o fundo
+- [x] Estilos para criadores e modelos para clínicas e imobiliárias
 - [ ] Alinhar e selecionar várias camadas
 - [ ] IA com chave própria (Gemini, OpenAI e Anthropic)
 - [ ] Roteiros de vídeo

@@ -10,7 +10,7 @@ Os arquivos são as versões de 400 px do ângulo `dynamic`, convertidas para We
 - [SwipeKit](LICENSE), de Wasim Jalali (MIT), o gerador de carrosséis que deu origem à ideia.
 
 ## Fontes
-Figtree, Fraunces, Nunito, Montserrat, Playfair Display, Bebas Neue, Caveat, Archivo Black e Cormorant Garamond, sob a SIL Open Font License, e Permanent Marker, sob a Apache License 2.0, distribuídas pelo [Fontsource](https://fontsource.org).
+Figtree, Fraunces, Nunito, Montserrat, Playfair Display, Bebas Neue, Caveat, Archivo Black, Cormorant Garamond, Anton, DM Serif Display e Pinyon Script, sob a SIL Open Font License, e Permanent Marker, sob a Apache License 2.0, distribuídas pelo [Fontsource](https://fontsource.org).
 
 ## Fotos de exemplo (`app/public/fotos/`)
 Marcadas como [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) no Wikimedia Commons, redimensionadas e convertidas para WebP; as terminadas em `-recorte` tiveram o fundo removido. Servem de exemplo nos modelos: troque pelas suas antes de publicar. CC0 trata de direito autoral, não do direito de imagem de quem aparece.
