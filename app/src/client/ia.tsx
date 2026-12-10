@@ -1,11 +1,12 @@
 // A parte da IA no navegador. Opcional: sem chave guardada, o app funciona igual.
 import { Sparkles } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { apagarChaveIa, criarCarrossel, gerarCarrosselIa, gerarImagemIa, getIa, salvarChaveIa, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
 import { aplicarEstilo, ESTILOS, type Estilo } from "../studio/estilos";
 import { PROVEDORES, SOBRE_O_PROVEDOR, type Provedor } from "../studio/ia/opcoes";
+import { PROMPTS } from "../studio/ia/prompts";
 import { type Formato, type Slide } from "../studio/opcoes";
 import { enviarImagem } from "./imagens";
 import { removerFundo } from "./recorte";
@@ -37,6 +38,20 @@ export function CriarComIa({ brandId }: { brandId?: string }) {
   const [andamento, setAndamento] = useState("");
   const [aviso, setAviso] = useState("");
   const [pronto, setPronto] = useState("");
+  const [nicho, setNicho] = useState(PROMPTS[0].nicho);
+  const campo = useRef<HTMLTextAreaElement>(null);
+
+  // Preenche o pedido, escolhe o visual e já seleciona a primeira lacuna para completar.
+  function usarPrompt({ tema, visual }: { tema: string; visual: string }) {
+    setTema(tema);
+    setNomeDoEstilo(visual);
+    setAviso("");
+    setTimeout(() => {
+      const lacuna = /\[[^\]]*\]/.exec(tema);
+      campo.current?.focus();
+      if (lacuna) campo.current?.setSelectionRange(lacuna.index, lacuna.index + lacuna[0].length);
+    });
+  }
 
   if (chave.isLoading) return null;
   if (!chave.data) {
@@ -52,6 +67,12 @@ export function CriarComIa({ brandId }: { brandId?: string }) {
     if (!brandId) return navegar(routes.MarcaRoute.to);
     setAviso("");
     setPronto("");
+    const falta = /\[[^\]]*\]/.exec(tema);
+    if (falta) {
+      campo.current?.focus();
+      campo.current?.setSelectionRange(falta.index, falta.index + falta[0].length);
+      return setAviso(`Complete o trecho ${falta[0]} antes de criar.`);
+    }
     try {
       const estilo = ESTILOS.find((e) => e.nome === nomeDoEstilo)!;
       setAndamento("Escrevendo os slides…");
@@ -90,9 +111,18 @@ export function CriarComIa({ brandId }: { brandId?: string }) {
   return (
     <form onSubmit={criar} className="cartao space-y-3" aria-label="Criar com IA">
       <h2 className="flex items-center gap-2 text-base"><Sparkles size={16} aria-hidden="true" />Criar com IA</h2>
+      <fieldset className="space-y-2">
+        <legend className="rotulo">Comece por um modelo de pedido</legend>
+        <div className="segmentado max-w-full overflow-x-auto" role="group" aria-label="Nicho do pedido">
+          {PROMPTS.map((n) => <button key={n.nicho} type="button" aria-pressed={n.nicho === nicho} onClick={() => setNicho(n.nicho)}>{n.nicho}</button>)}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {PROMPTS.find((n) => n.nicho === nicho)!.prompts.map((m) => <button key={m.nome} type="button" className="btn btn-secundaria" onClick={() => usarPrompt(m)}>{m.nome}</button>)}
+        </div>
+      </fieldset>
       <label className="block">
         <span className="rotulo">Sobre o que é o carrossel?</span>
-        <textarea className="campo" name="tema" rows={2} minLength={3} maxLength={600} required value={tema} onChange={(e) => setTema(e.target.value)} placeholder="Ex.: 5 erros de quem está começando a gravar vídeos" />
+        <textarea ref={campo} className="campo" name="tema" rows={4} minLength={3} maxLength={600} required value={tema} onChange={(e) => setTema(e.target.value)} placeholder="Ex.: 5 erros de quem está começando a gravar vídeos" />
       </label>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block min-w-48">
