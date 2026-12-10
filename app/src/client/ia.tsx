@@ -76,7 +76,7 @@ export function CriarComIa({ brandId, marca }: { brandId?: string; marca?: strin
   const navegar = useNavigate();
   const [tema, setTema] = useState("");
   const [nomeDoEstilo, setNomeDoEstilo] = useState(ESTILOS[0].nome);
-  const [comFotos, setComFotos] = useState(false);
+  const [comFotos, setComFotos] = useState(true);
   const [andamento, setAndamento] = useState("");
   const [aviso, setAviso] = useState("");
   const [pronto, setPronto] = useState("");
