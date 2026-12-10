@@ -32,6 +32,7 @@ cd cazatech-studio/app
 npm i -g @wasp.sh/wasp-cli@0.26.1
 cp .env.server.example .env.server
 docker compose up -d --wait      # banco acessível só pelo seu computador
+wasp install
 wasp db migrate-dev
 wasp start
 ```
