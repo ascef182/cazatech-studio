@@ -1,9 +1,11 @@
 // Abas do editor: conteúdo, estilo e camadas livres.
-import { ArrowDown, ArrowUp, Circle, ImagePlus, Square, Trash2, Type } from "lucide-react";
-import { type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Box, Circle, ImagePlus, Square, Trash2, Type } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { apagarImagem } from "wasp/client/operations";
+import { ELEMENTOS, type Acabamento, type Elemento } from "../studio/elementos";
 import { type ImagemSalva } from "../studio/operations";
 import { FONTES, FUNDOS, LAYOUTS, MAXIMO_DE_CAMADAS, NOMES_DE_FONTE, type Camada, type DadosDaMarca, type Fonte, type Slide } from "../studio/opcoes";
+import { Galeria } from "./galeria";
 import { enviarImagem } from "./imagens";
 import { Chave, Deslizante } from "./ui";
 
@@ -127,12 +129,13 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos }
   );
 }
 
-const NOMES_DE_CAMADA = { texto: "Texto", foto: "Foto", forma: "Forma" };
+const NOMES_DE_CAMADA = { texto: "Texto", foto: "Foto", forma: "Forma", elemento: "Elemento 3D" };
 
 export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar, aoErrar }: { slide: Slide; marca: DadosDaMarca; fotos: ImagemSalva[]; selecionada: string | null; selecionar: (id: string | null) => void; mudar: Mudar; aoErrar: (m: string) => void }) {
   const camadas = slide.camadas ?? [];
   const atual = camadas.find((c) => c.id === selecionada);
   const cheio = camadas.length >= MAXIMO_DE_CAMADAS;
+  const [galeria, setGaleria] = useState<"nova" | "trocar" | null>(null);
   // Cada camada nova nasce um pouco deslocada, para não esconder a anterior.
   const base = () => ({ id: crypto.randomUUID(), x: 270 + (camadas.length % 5) * 48, y: 480 + (camadas.length % 5) * 96, w: 540, h: 360, giro: 0, opacidade: 100, sombra: 0, atras: false });
   const fundoEscuro = slide.fundo === "noite" || slide.fundo === "imagem" || slide.fundo === "cor" || (slide.veu ?? 0) > 40 || marca.theme === "escuro";
@@ -167,8 +170,28 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
   }
   const posicao = camadas.findIndex((c) => c.id === selecionada);
 
+  // Trocar a imagem de uma camada mantém lugar, giro, sombra e o espaço que ela ocupava.
+  function trocar(novo: { tipo: "foto"; imagem: string; raio: number } | { tipo: "elemento"; elemento: Elemento; acabamento: Acabamento }, largura: number, altura: number) {
+    if (!atual || (atual.tipo !== "foto" && atual.tipo !== "elemento")) return;
+    const k = Math.min(atual.w / largura, atual.h / altura);
+    const w = Math.round(largura * k);
+    const h = Math.round(altura * k);
+    const { id, giro, opacidade, sombra, atras, brilho } = atual;
+    const camada: Camada = { id, giro, opacidade, sombra, atras, brilho, w, h, x: Math.round(atual.x + (atual.w - w) / 2), y: Math.round(atual.y + (atual.h - h) / 2), ...novo };
+    mudar({ camadas: camadas.map((c) => (c.id === id ? camada : c)) });
+  }
+  function escolher(elemento: Elemento, acabamento: Acabamento) {
+    if (galeria === "trocar") trocar({ tipo: "elemento", elemento, acabamento }, 400, 400);
+    else adicionar({ ...base(), tipo: "elemento", elemento, acabamento, w: 520, h: 520, x: 280, y: 660, sombra: 40 });
+    setGaleria(null);
+  }
+
   return (
     <>
+      <button type="button" className="btn btn-primaria w-full" disabled={cheio} onClick={() => setGaleria("nova")}>
+        <Box size={16} aria-hidden="true" />Elemento 3D
+      </button>
+      <Galeria aberta={!!galeria} aoFechar={() => setGaleria(null)} aoEscolher={escolher} />
       <div className="grid grid-cols-2 gap-2">
         <button type="button" className="btn btn-secundaria" disabled={cheio} onClick={() => adicionar({ ...base(), tipo: "texto", h: 90, texto: "Seu texto", fonte: (marca.font in FONTES ? marca.font : "moderna") as Fonte, tamanho: 64, peso: 700, cor: fundoEscuro ? "#ffffff" : "#17141f", alinhar: "center" })}>
           <Type size={16} aria-hidden="true" />Texto
@@ -213,7 +236,7 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
           {[...camadas].reverse().map((c) => (
             <li key={c.id}>
               <button type="button" aria-pressed={c.id === selecionada} onClick={() => selecionar(c.id)} className={`w-full truncate rounded-lg px-3 py-2 text-left text-sm ${c.id === selecionada ? "bg-primaria text-sobre-primaria font-bold" : "bg-superficie"}`}>
-                {c.tipo === "texto" ? c.texto || "Texto vazio" : NOMES_DE_CAMADA[c.tipo]}
+                {c.tipo === "texto" ? c.texto || "Texto vazio" : c.tipo === "elemento" ? `3D: ${ELEMENTOS[c.elemento][0]}` : NOMES_DE_CAMADA[c.tipo]}
                 {c.atras && " (atrás do texto)"}
               </button>
             </li>
@@ -230,6 +253,13 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
             <button type="button" className="btn btn-texto btn-icone" aria-label="Enviar para trás" disabled={posicao === 0} onClick={() => mover(-1)}><ArrowDown size={16} aria-hidden="true" /></button>
             <button type="button" className="btn btn-texto btn-icone" aria-label="Apagar camada" onClick={remover}><Trash2 size={16} aria-hidden="true" /></button>
           </div>
+          {(atual.tipo === "foto" || atual.tipo === "elemento") && (
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className="btn btn-secundaria" onClick={() => setGaleria("trocar")}>Trocar por 3D</button>
+              <Enviar rotulo="Trocar por foto" kind="foto" aoErrar={aoErrar} aoEnviar={(nova) => trocar({ tipo: "foto", imagem: nova.id, raio: 0 }, nova.largura, nova.altura)} />
+            </div>
+          )}
+          {atual.tipo === "elemento" && atual.acabamento === "clay" && <Chave rotulo="Pintar com a cor da marca" ligada={!!atual.tingir} aoMudar={(tingir) => alterar({ tingir })} />}
           {atual.tipo === "texto" && (
             <>
               <label className="block"><span className="rotulo">Texto</span><textarea className="campo" name="camada-texto" rows={2} maxLength={280} value={atual.texto} onChange={(e) => alterar({ texto: e.target.value })} /></label>
@@ -241,10 +271,10 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
               </div>
             </>
           )}
-          {atual.tipo !== "foto" && <Cor rotulo="Cor" valor={atual.cor === "marca" ? marca.color : atual.cor} aoMudar={(cor) => alterar({ cor })} />}
+          {(atual.tipo === "texto" || atual.tipo === "forma") && <Cor rotulo="Cor" valor={atual.cor === "marca" ? marca.color : atual.cor} aoMudar={(cor) => alterar({ cor })} />}
           {atual.tipo === "texto" && <Chave rotulo="Fundo em pílula" ligada={!!atual.caixa} aoMudar={(ligada) => alterar({ caixa: ligada ? "marca" : undefined, cor: ligada ? "#ffffff" : atual.cor })} />}
-          {atual.tipo !== "texto" && !(atual.tipo === "forma" && atual.forma !== "retangulo") && <Deslizante rotulo="Cantos arredondados" max={300} valor={atual.raio} aoMudar={(raio) => alterar({ raio })} />}
-          {atual.tipo === "foto" && <Deslizante rotulo="Brilho na cor da marca" valor={atual.brilho ?? 0} aoMudar={(brilho) => alterar({ brilho })} />}
+          {(atual.tipo === "foto" || (atual.tipo === "forma" && atual.forma === "retangulo")) && <Deslizante rotulo="Cantos arredondados" max={300} valor={atual.raio} aoMudar={(raio) => alterar({ raio })} />}
+          {(atual.tipo === "foto" || atual.tipo === "elemento") && <Deslizante rotulo="Brilho na cor da marca" valor={atual.brilho ?? 0} aoMudar={(brilho) => alterar({ brilho })} />}
           <Deslizante rotulo="Opacidade" min={5} valor={atual.opacidade} aoMudar={(opacidade) => alterar({ opacidade })} />
           <Deslizante rotulo="Sombra" valor={atual.sombra} aoMudar={(sombra) => alterar({ sombra })} />
           <Deslizante rotulo="Giro" min={-180} max={180} valor={atual.giro} aoMudar={(giro) => alterar({ giro })} />

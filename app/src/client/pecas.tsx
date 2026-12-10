@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, type ReactNode } from "react";
 import { carregarFontes, desenhar, type Opcoes } from "../studio/desenho";
+import { carregarElementos } from "../studio/elementos";
 import { type Slide } from "../studio/opcoes";
 
 export const MARCA_DE_EXEMPLO = { name: "Sua marca", handle: "@suamarca", color: "#DB2777", theme: "claro", font: "moderna", logoId: null };
@@ -9,7 +10,7 @@ export const Tela = memo(function Tela({ slide, largura = 360, className = "", .
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let vivo = true;
-    carregarFontes().then(() => {
+    Promise.all([carregarFontes(), carregarElementos([slide])]).then(() => {
       if (vivo && ref.current) desenhar(ref.current, slide, opcoes, largura);
     });
     return () => {

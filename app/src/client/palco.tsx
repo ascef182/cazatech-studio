@@ -5,7 +5,7 @@ import { FORMATOS, type Camada, type Slide } from "../studio/opcoes";
 import { Tela } from "./pecas";
 
 const IMA = 14;
-const NOMES = { texto: "Texto", foto: "Foto", forma: "Forma" };
+const NOMES = { texto: "Texto", foto: "Foto", forma: "Forma", elemento: "Elemento 3D" };
 
 type Props = Opcoes & {
   slide: Slide;
@@ -48,8 +48,8 @@ export function Palco({ slide, selecionada, aoSelecionar, aoMudar, aoRemover, ..
       const dy = (m.clientY - de.y) * k;
       if (modo === "tamanho") {
         const w = Math.round(Math.min(2160, Math.max(40, c.w + dx)));
-        // Foto mantém a proporção; texto muda só a largura.
-        aoMudar(c.id, c.tipo === "texto" ? { w } : { w, h: Math.round(Math.min(3840, Math.max(40, c.tipo === "foto" ? (c.h * w) / c.w : c.h + dy))) });
+        // Foto e elemento mantêm a proporção; texto muda só a largura.
+        aoMudar(c.id, c.tipo === "texto" ? { w } : { w, h: Math.round(Math.min(3840, Math.max(40, c.tipo === "foto" || c.tipo === "elemento" ? (c.h * w) / c.w : c.h + dy))) });
         return;
       }
       let x = c.x + dx;
