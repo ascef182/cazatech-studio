@@ -1,6 +1,7 @@
 // Desenha um slide em canvas: a prévia e o arquivo baixado saem do mesmo código.
 import { fotoPronta } from "./fotos";
 import { pecaPronta } from "./elementos";
+import { desenharPeca, textura } from "./pecas";
 import { FONTES, FORMATOS, VERSAO_ABERTA, type Camada, type CamadaDeTexto, type DadosDaMarca, type Formato, type Imagens, type Slide } from "./opcoes";
 
 export type Opcoes = { formato: Formato; marca: DadosDaMarca; indice: number; total: number; imagens?: Imagens; marcaDagua?: boolean };
@@ -16,9 +17,9 @@ const ehClara = (hex: string) => {
   return (r * 299 + g * 587 + b * 114) / 1000 > 150;
 };
 
-const COM_ITALICO: string[] = [FONTES.elegante, FONTES.editorial, FONTES.classica];
+const COM_ITALICO: string[] = [FONTES.elegante, FONTES.editorial, FONTES.classica, FONTES.display];
 // Estas famílias só têm um peso: pedir negrito borraria as letras.
-const PESO_UNICO: string[] = [FONTES.pesada, FONTES.marcador];
+const PESO_UNICO: string[] = [FONTES.pesada, FONTES.marcador, FONTES.condensada, FONTES.display, FONTES.assinatura];
 
 export const carregarFontes = () =>
   Promise.all(
@@ -27,27 +28,52 @@ export const carregarFontes = () =>
     ),
   );
 
-function quebrar(ctx: CanvasRenderingContext2D, texto: string, largura: number) {
+// Largura de um trecho, usando a outra fonte onde as letras estão marcadas.
+function medir(ctx: CanvasRenderingContext2D, texto: string, inicio: number, marcas: boolean[], outra?: string) {
+  if (!outra) return ctx.measureText(texto).width;
+  const normal = ctx.font;
+  let total = 0;
+  for (let i = 0; i < texto.length; ) {
+    let j = i + 1;
+    while (j < texto.length && marcas[inicio + j] === marcas[inicio + i]) j++;
+    ctx.font = marcas[inicio + i] ? outra : normal;
+    total += ctx.measureText(texto.slice(i, j)).width;
+    i = j;
+  }
+  ctx.font = normal;
+  return total;
+}
+
+function quebrar(ctx: CanvasRenderingContext2D, texto: string, largura: number, marcas: boolean[] = [], outra?: string) {
   const linhas: string[] = [];
+  let posicao = 0;
+  const onde = (trecho: string) => Math.max(0, texto.indexOf(trecho, posicao));
   for (const paragrafo of texto.split("\n")) {
     let linha = "";
     for (let palavra of paragrafo.split(/\s+/).filter(Boolean)) {
       const junta = linha ? `${linha} ${palavra}` : palavra;
-      if (ctx.measureText(junta).width <= largura) {
+      if (medir(ctx, junta, onde(junta), marcas, outra) <= largura) {
         linha = junta;
         continue;
       }
-      if (linha) linhas.push(linha);
+      if (linha) {
+        linhas.push(linha);
+        posicao = onde(linha) + linha.length;
+      }
       // Palavra maior que a linha: corta por letras.
-      while (ctx.measureText(palavra).width > largura && palavra.length > 1) {
+      while (medir(ctx, palavra, onde(palavra), marcas, outra) > largura && palavra.length > 1) {
         let n = palavra.length - 1;
-        while (n > 1 && ctx.measureText(palavra.slice(0, n)).width > largura) n--;
+        while (n > 1 && medir(ctx, palavra.slice(0, n), onde(palavra), marcas, outra) > largura) n--;
         linhas.push(palavra.slice(0, n));
+        posicao = onde(palavra) + n;
         palavra = palavra.slice(n);
       }
       linha = palavra;
     }
-    if (linha) linhas.push(linha);
+    if (linha) {
+      linhas.push(linha);
+      posicao = onde(linha) + linha.length;
+    }
   }
   return linhas;
 }
@@ -70,20 +96,22 @@ export function lerDestaques(texto: string) {
 // Escreve as linhas já quebradas, trocando de cor nos trechos marcados.
 type Tarja = { fundo: string; tinta: string; altura: number };
 
-function escrever(ctx: CanvasRenderingContext2D, linhas: string[], { limpo, marcas }: ReturnType<typeof lerDestaques>, x: number, y: number, passo: number, cor: string, destaque: string, tarja?: Tarja) {
+function escrever(ctx: CanvasRenderingContext2D, linhas: string[], { limpo, marcas }: ReturnType<typeof lerDestaques>, x: number, y: number, passo: number, cor: string, destaque: string, tarja?: Tarja, outra?: string) {
   const alinhar = ctx.textAlign;
+  const normal = ctx.font;
   ctx.textAlign = "left";
   let cursor = 0;
   linhas.forEach((linha, n) => {
     const inicio = Math.max(0, limpo.indexOf(linha, cursor));
     cursor = inicio + linha.length;
-    const largura = ctx.measureText(linha).width;
+    const largura = medir(ctx, linha, inicio, marcas, outra);
     let px = alinhar === "center" ? x - largura / 2 : alinhar === "right" ? x - largura : x;
     for (let i = 0; i < linha.length; ) {
       let j = i + 1;
       while (j < linha.length && marcas[inicio + j] === marcas[inicio + i]) j++;
       const trecho = linha.slice(i, j);
       const marcado = marcas[inicio + i];
+      ctx.font = marcado && outra ? outra : normal;
       if (marcado && tarja) {
         const folga = tarja.altura * 0.08;
         ctx.fillStyle = tarja.fundo;
@@ -94,24 +122,26 @@ function escrever(ctx: CanvasRenderingContext2D, linhas: string[], { limpo, marc
       px += ctx.measureText(trecho).width;
       i = j;
     }
+    ctx.font = normal;
   });
   ctx.textAlign = alinhar;
 }
 
 // Palavra enorme atrás de tudo, uma linha por quebra, cada uma ocupando a largura.
-function textoGigante(ctx: CanvasRenderingContext2D, { texto, contorno }: NonNullable<Slide["gigante"]>, familia: string, cor: string, centro: number) {
+function textoGigante(ctx: CanvasRenderingContext2D, { texto, contorno }: NonNullable<Slide["gigante"]>, familia: string, cor: string, centro: number, opaco: boolean) {
+  const peso = PESO_UNICO.includes(familia) ? 400 : 700;
   const linhas = texto.toUpperCase().split(/[\n/]/).map((l) => l.trim()).filter(Boolean).slice(0, 4);
   const tamanhos = linhas.map((l) => {
-    ctx.font = `700 100px "${familia}"`;
-    return Math.min(520, (100 * LARGURA * 0.94) / Math.max(1, ctx.measureText(l).width));
+    ctx.font = `${peso} 100px "${familia}"`;
+    return Math.min(400, (100 * LARGURA * 0.94) / Math.max(1, ctx.measureText(l).width));
   });
   let y = centro - tamanhos.reduce((s, t) => s + t * 0.92, 0) / 2;
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   linhas.forEach((linha, i) => {
-    ctx.font = `700 ${tamanhos[i]}px "${familia}"`;
-    ctx.globalAlpha = contorno ? 0.45 : 0.9;
+    ctx.font = `${peso} ${tamanhos[i]}px "${familia}"`;
+    ctx.globalAlpha = contorno ? 0.45 : opaco ? 1 : 0.9;
     if (contorno) {
       ctx.strokeStyle = cor;
       ctx.lineWidth = 3;
@@ -184,6 +214,17 @@ function irregular(ctx: CanvasRenderingContext2D, w: number, h: number, nosLados
 // Formas: as simples são chapadas; esfera e anel ganham volume para servir de objeto principal.
 function desenharForma(ctx: CanvasRenderingContext2D, forma: string, w: number, h: number, raio: number, cor: string) {
   ctx.beginPath();
+  if (forma === "degrade") {
+    // Some de cima para baixo na cor escolhida: apoia o texto sobre a foto.
+    const [r, g, b] = rgb(/^#[0-9a-f]{6}$/i.test(cor) ? cor : "#000000");
+    const faixa = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+    faixa.addColorStop(0, `rgba(${r},${g},${b},0)`);
+    faixa.addColorStop(0.6, `rgba(${r},${g},${b},0.92)`);
+    faixa.addColorStop(1, `rgb(${r},${g},${b})`);
+    ctx.fillStyle = faixa;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    return;
+  }
   if (forma === "seta" || forma === "rabisco") {
     ctx.strokeStyle = cor;
     ctx.lineWidth = Math.max(4, Math.min(w, h) * (forma === "seta" ? 0.055 : 0.028));
@@ -346,10 +387,13 @@ function desenharCamada(ctx: CanvasRenderingContext2D, c: Camada, escala: number
       ctx.shadowColor = "transparent";
     }
     escrever(ctx, linhas, marcado, ancora, y, c.tamanho * 1.15, tom(c.cor), c.caixa ? tom(c.cor) : clarear(cor, 0.25));
+  } else if (c.tipo === "peca") {
+    sombra();
+    desenharPeca(ctx, c, x, y, c.w, h, tom(c.cor));
   } else if (c.tipo === "forma") {
     sombra();
     desenharForma(ctx, c.forma, c.w, h, c.raio, tom(c.cor));
-    if (c.forma !== "seta" && c.forma !== "rabisco") contornar();
+    if (c.forma !== "seta" && c.forma !== "rabisco" && c.forma !== "degrade") contornar();
   } else {
     const img = c.tipo === "foto" ? (imagens?.get(c.imagem) ?? fotoPronta(c.imagem)) : pecaPronta(c.elemento, c.acabamento);
     if (img) {
@@ -414,7 +458,7 @@ function desenharCamada(ctx: CanvasRenderingContext2D, c: Camada, escala: number
   ctx.restore();
 }
 
-type Item = { tarja?: boolean; italico?: boolean; familia?: string; texto: string; peso: number; corpo: number; linha: number; cor: string; alfa?: number; aperto?: number; botao?: boolean };
+type Item = { destaque?: string; tarja?: boolean; italico?: boolean; familia?: string; texto: string; peso: number; corpo: number; linha: number; cor: string; alfa?: number; aperto?: number; botao?: boolean };
 type Area = { topo: number; base: number; ancora: "topo" | "meio" | "base"; centro: boolean };
 
 export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes, largura = LARGURA) {
@@ -451,7 +495,7 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
   const forca = escuro ? 0.55 : 0.4;
   if (foto) {
     const escala = Math.max(LARGURA / foto.width, H / foto.height);
-    ctx.drawImage(foto, (LARGURA - foto.width * escala) / 2, (H - foto.height * escala) / 2, foto.width * escala, foto.height * escala);
+    ctx.drawImage(foto, (LARGURA - foto.width * escala) * ((slide.focoDoFundo ?? 50) / 100), (H - foto.height * escala) / 2, foto.width * escala, foto.height * escala);
   } else if (livre) {
     // Cor própria: o fundo fica chapado.
   } else if (noite) {
@@ -491,6 +535,12 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
     ctx.fillRect(0, 0, LARGURA, H);
   }
 
+  if (slide.textura) {
+    ctx.save();
+    ctx.globalAlpha = escuro && slide.textura === "amassado" ? 0.45 : 1;
+    ctx.drawImage(textura(slide.textura, H), 0, 0);
+    ctx.restore();
+  }
   if (slide.granulado) granulado(ctx, H);
 
   const dividido = slide.layout === "dividido";
@@ -501,14 +551,43 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
   }
   const tintaDoTopo = dividido ? (cheio ? tinta : sobreCor) : tinta;
 
-  if (slide.gigante?.texto) textoGigante(ctx, slide.gigante, slide.fonteTitulo ? FONTES[slide.fonteTitulo] : familia, destaque, H * (slide.layout === "capa" || slide.layout === "topo" ? 0.66 : 0.5));
+  const g = slide.gigante;
+  if (g?.texto) {
+    const centro = g.y !== undefined ? (H * g.y) / 100 : H * (slide.layout === "capa" || slide.layout === "topo" ? 0.66 : 0.5);
+    const corDela = g.cor ? (g.cor === "marca" ? cor : g.cor) : destaque;
+    textoGigante(ctx, g, FONTES[g.fonte ?? slide.fonteTitulo ?? "moderna"] ?? familia, corDela, centro, !!g.cor);
+  }
 
   for (const c of slide.camadas ?? []) if (c.atras) desenharCamada(ctx, c, escalaDaTela, cor, imagens);
 
   // Assinatura: logo enviado ou nome da marca
-  const logo = imagens?.get(marca.logoId ?? "");
-  const cabecalho = slide.cabecalho?.mostrar ? slide.cabecalho : undefined;
-  if (cabecalho) {
+  const emTres = slide.cabecalho?.mostrar && (slide.cabecalho.estilo === "tres" || slide.cabecalho.estilo === "pilulas") ? slide.cabecalho : undefined;
+  const logo = emTres ? undefined : imagens?.get(marca.logoId ?? "");
+  const cabecalho = !emTres && slide.cabecalho?.mostrar ? slide.cabecalho : undefined;
+  if (emTres) {
+    const [a = "", b = ""] = emTres.texto.split("/").map((t) => t.trim());
+    const itens = [a, marca.handle || marca.name, b];
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = tintaDoTopo;
+    ctx.font = fonte(500, 25);
+    itens.forEach((item, i) => {
+      if (!item) return;
+      const cx = [MARGEM, LARGURA / 2, LARGURA - MARGEM][i];
+      ctx.textAlign = (["left", "center", "right"] as const)[i];
+      if (emTres.estilo === "pilulas") {
+        const w = Math.min(280, ctx.measureText(item).width + 52);
+        ctx.fillStyle = escuro ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.08)";
+        ctx.beginPath();
+        ctx.roundRect(i === 0 ? cx : i === 1 ? cx - w / 2 : cx - w, f.topo - 2, w, 52, 26);
+        ctx.fill();
+        ctx.fillStyle = tintaDoTopo;
+        ctx.textAlign = "center";
+        ctx.fillText(item, i === 0 ? cx + w / 2 : i === 1 ? cx : cx - w / 2, f.topo + 25, w - 36);
+      } else ctx.fillText(item, cx, f.topo + 24, 290);
+    });
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+  } else if (cabecalho) {
     ctx.fillStyle = tintaDoTopo;
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
@@ -537,7 +616,7 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
     ctx.textAlign = "right";
     ctx.fillText(marca.name, LARGURA - MARGEM, f.topo + 9, 300);
     ctx.textAlign = "left";
-  } else {
+  } else if (!emTres) {
     ctx.fillStyle = dividido || cheio ? tintaDoTopo : cor;
     ctx.beginPath();
     ctx.roundRect(MARGEM, f.topo + 2, 42, 42, [21, 21, 21, 6]);
@@ -560,10 +639,11 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
         ctx.font = fonte(i.peso, i.corpo * k, i.familia, i.italico);
         ctx.letterSpacing = `${(i.aperto ?? 0) * i.corpo * k}px`;
         const marcado = lerDestaques(i.texto);
-        const linhas = i.botao ? [i.texto] : quebrar(ctx, marcado.limpo, larguraTexto);
+        const outra = i.destaque && fonte(700, i.corpo * k * (i.destaque === FONTES.assinatura ? 1.35 : 1), i.destaque, COM_ITALICO.includes(i.destaque));
+        const linhas = i.botao ? [i.texto] : quebrar(ctx, marcado.limpo, larguraTexto, marcado.marcas, outra);
         // Uma palavra que não cabe na linha também pede letra menor.
-        const estoura = !i.botao && marcado.limpo.split(/\s+/).some((p) => ctx.measureText(p).width > larguraTexto);
-        return { ...i, marcado, linhas, estoura, altura: i.botao ? 84 * k : linhas.length * i.linha * k };
+        const estoura = !i.botao && marcado.limpo.split(/\s+/).some((p) => medir(ctx, p, marcado.limpo.indexOf(p), marcado.marcas, outra) > larguraTexto);
+        return { ...i, outra, marcado, linhas, estoura, altura: i.botao ? 84 * k : linhas.length * i.linha * k };
       });
       const altura = blocos.reduce((s, b) => s + b.altura, 0) + 34 * k * Math.max(0, blocos.length - 1);
       return { blocos, altura, k, estoura: blocos.some((b) => b.estoura) };
@@ -615,7 +695,7 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
           ctx.shadowBlur = 24 * escalaDaTela;
           ctx.shadowOffsetY = 6 * escalaDaTela;
         }
-        escrever(ctx, b.linhas, b.marcado, x, y, b.linha * m.k, b.cor, destaque, b.tarja ? { fundo: cor, tinta: sobreCor, altura: b.corpo * m.k } : undefined);
+        escrever(ctx, b.linhas, b.marcado, x, y, b.linha * m.k, b.cor, destaque, b.tarja ? { fundo: cor, tinta: sobreCor, altura: b.corpo * m.k } : undefined, b.outra);
         ctx.shadowColor = "transparent";
         ctx.globalAlpha = 1;
       }
@@ -626,7 +706,7 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
   }
 
   const chamada: Item = { texto: slide.chamada, peso: 500, corpo: 34, linha: 44, cor: destaque };
-  const titulo: Item = { familia: slide.fonteTitulo && FONTES[slide.fonteTitulo], texto: slide.caixaAlta ? slide.titulo.toUpperCase() : slide.titulo, peso: 700, corpo, linha: corpo * 1.08, cor: tinta, aperto: -0.025, italico: slide.italico, tarja: slide.marcaTexto };
+  const titulo: Item = { familia: slide.fonteTitulo && FONTES[slide.fonteTitulo], texto: slide.caixaAlta ? slide.titulo.toUpperCase() : slide.titulo, peso: 700, corpo, linha: corpo * 1.08, cor: tinta, aperto: -0.025, italico: slide.italico, tarja: slide.marcaTexto, destaque: slide.fonteDestaque && FONTES[slide.fonteDestaque] };
   if (slide.pesoTitulo) titulo.peso = slide.pesoTitulo;
   if (condensada) Object.assign(titulo, { corpo: corpo * 1.65, linha: corpo * 1.6, aperto: 0 });
   else if (slide.layout === "capa" || slide.layout === "topo") Object.assign(titulo, { corpo: corpo * 1.12, linha: corpo * 1.18 });

@@ -17,6 +17,9 @@ export const FONTES = {
   pesada: "Archivo Black",
   classica: "Cormorant Garamond",
   marcador: "Permanent Marker",
+  condensada: "Anton",
+  display: "DM Serif Display",
+  assinatura: "Pinyon Script",
 } as const;
 export const NOMES_DE_FONTE: Record<keyof typeof FONTES, string> = {
   moderna: "Moderna",
@@ -29,6 +32,9 @@ export const NOMES_DE_FONTE: Record<keyof typeof FONTES, string> = {
   pesada: "Pesada",
   classica: "Clássica",
   marcador: "Pincel atômico",
+  condensada: "Condensada",
+  display: "Serifa de capa",
+  assinatura: "Assinatura",
 };
 export const MAXIMO_DE_CAMADAS = 12;
 export const MAXIMO_DE_IMAGENS = 60;
@@ -56,9 +62,16 @@ export type Slide = {
   rodape?: { mostrar: boolean; texto: string };
   camadas?: Camada[];
   caixaAlta?: boolean;
-  gigante?: { texto: string; contorno: boolean };
+  // Palavra enorme atrás de tudo. `y` é a altura do centro (0 a 100).
+  gigante?: { texto: string; contorno: boolean; fonte?: Fonte; y?: number; cor?: string };
   granulado?: boolean;
-  cabecalho?: { mostrar: boolean; texto: string };
+  // Em "tres" e "pilulas", o texto é dividido por "/".
+  cabecalho?: { mostrar: boolean; texto: string; estilo?: (typeof CABECALHOS)[number] };
+  // Palavras entre *asteriscos* trocam também de fonte.
+  fonteDestaque?: Fonte;
+  textura?: (typeof TEXTURAS)[number];
+  // Qual parte da foto de fundo aparece (0 = esquerda, 100 = direita).
+  focoDoFundo?: number;
   // Cor própria do fundo; sem ela, o fundo segue a marca.
   corFundo?: string;
   fonteTexto?: Fonte;
@@ -71,9 +84,12 @@ export type Slide = {
 };
 
 export const BOTOES = ["pilula", "bloco", "linha"] as const;
+export const CABECALHOS = ["numero", "tres", "pilulas"] as const;
+export const TEXTURAS = ["amassado", "trama"] as const;
+export const PECAS = ["notificacao", "balao", "selo", "barra", "arraste", "nota", "codigo", "celular", "notebook"] as const;
 export const MASCARAS = ["arco", "circulo"] as const;
 
-export const FORMAS = ["retangulo", "elipse", "brilho", "anel", "esfera", "arco", "fita", "rasgado", "seta", "rabisco"] as const;
+export const FORMAS = ["retangulo", "elipse", "brilho", "anel", "esfera", "arco", "fita", "rasgado", "seta", "rabisco", "degrade"] as const;
 
 export type Fonte = keyof typeof FONTES;
 type Base = {
@@ -119,6 +135,8 @@ export type CamadaDeFoto = Base & {
 export type CamadaDeForma = Base & { tipo: "forma"; forma: (typeof FORMAS)[number]; cor: string; raio: number };
 // `tingir` pinta o acabamento branco com a cor da marca.
 export type CamadaDeElemento = Base & { tipo: "elemento"; elemento: Elemento; acabamento: Acabamento; tingir?: boolean; brilho?: number };
-export type Camada = CamadaDeTexto | CamadaDeFoto | CamadaDeForma | CamadaDeElemento;
+// Peças de rede social com texto editável. A altura segue a caixa; linhas separadas por quebra.
+export type CamadaDePeca = Base & { tipo: "peca"; peca: (typeof PECAS)[number]; texto: string; cor: string };
+export type Camada = CamadaDeTexto | CamadaDeFoto | CamadaDeForma | CamadaDeElemento | CamadaDePeca;
 export type DadosDaMarca = { name: string; handle: string; color: string; theme: string; font: string; logoId: string | null };
 export type Imagens = Map<string, HTMLImageElement>;

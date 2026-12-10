@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { ACABAMENTOS, ELEMENTOS, type Acabamento, type Elemento } from "./elementos";
 import { FOTOS_DE_EXEMPLO } from "./fotos";
-import { BOTOES, FILTROS, FONTES, FORMAS, FUNDOS, LAYOUTS, MASCARAS, MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_CAMADAS } from "./opcoes";
+import { BOTOES, CABECALHOS, FILTROS, FONTES, FORMAS, FUNDOS, LAYOUTS, MASCARAS, PECAS, TEXTURAS, MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_CAMADAS } from "./opcoes";
 
 const texto = (max: number) => z.string().trim().max(max);
 export const id = z.string().uuid();
@@ -51,6 +51,7 @@ const camadaSchema = z.discriminatedUnion("tipo", [
   z.strictObject({ ...base, tipo: z.literal("foto"), imagem: imagemDoSlide, raio: entre(0, 1080), brilho: entre(0, 100).optional(), mascara: z.enum(MASCARAS).optional(), recorte: z.boolean().optional(), filtro: z.enum(FILTROS).optional(), zoom: entre(100, 300).optional(), foco: z.strictObject({ x: entre(0, 100), y: entre(0, 100) }).optional() }),
   z.strictObject({ ...base, tipo: z.literal("forma"), forma: z.enum(FORMAS), cor: corOuMarca, raio: entre(0, 1080) }),
   z.strictObject({ ...base, tipo: z.literal("elemento"), elemento: z.enum(Object.keys(ELEMENTOS) as [Elemento]), acabamento: z.enum(Object.keys(ACABAMENTOS) as [Acabamento]), tingir: z.boolean().optional(), brilho: entre(0, 100).optional() }),
+  z.strictObject({ ...base, tipo: z.literal("peca"), peca: z.enum(PECAS), texto: texto(160), cor: corOuMarca }),
 ]);
 
 const slideSchema = z.strictObject({
@@ -69,9 +70,12 @@ const slideSchema = z.strictObject({
   rodape: z.strictObject({ mostrar: z.boolean(), texto: texto(60) }).optional(),
   camadas: z.array(camadaSchema).max(MAXIMO_DE_CAMADAS).optional(),
   caixaAlta: z.boolean().optional(),
-  gigante: z.strictObject({ texto: texto(30), contorno: z.boolean() }).optional(),
+  gigante: z.strictObject({ texto: texto(30), contorno: z.boolean(), fonte: fonte.optional(), y: entre(0, 100).optional(), cor: corOuMarca.optional() }).optional(),
   granulado: z.boolean().optional(),
-  cabecalho: z.strictObject({ mostrar: z.boolean(), texto: texto(60) }).optional(),
+  cabecalho: z.strictObject({ mostrar: z.boolean(), texto: texto(60), estilo: z.enum(CABECALHOS).optional() }).optional(),
+  fonteDestaque: fonte.optional(),
+  textura: z.enum(TEXTURAS).optional(),
+  focoDoFundo: entre(0, 100).optional(),
   corFundo: cor.optional(),
   fonteTexto: fonte.optional(),
   pesoTitulo: z.union([z.literal(300), z.literal(500), z.literal(700)]).optional(),

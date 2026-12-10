@@ -159,6 +159,16 @@ await teste("camadas: só tipos, cores, fontes e tamanhos previstos", async () =
   }
   const moldura = { id: camada.id, tipo: "foto", x: 0, y: 0, w: 400, h: 400, giro: 0, opacidade: 100, sombra: 0, atras: false, raio: 0, imagem: "exemplo:fones-recorte", recorte: true, filtro: "pb", zoom: 120, foco: { x: 50, y: 100 } };
   assert.equal((await criar({ camadas: [moldura] })).status, 200);
+  const social = { id: camada.id, tipo: "peca", x: 0, y: 0, w: 400, h: 100, giro: 0, opacidade: 100, sombra: 0, atras: false, peca: "notificacao", texto: "oi\nagora", cor: "marca" };
+  assert.equal((await criar({ camadas: [social] })).status, 200);
+  for (const ruim of [{ peca: "iframe" }, { texto: "a".repeat(161) }, { cor: "url(x)" }, { src: "https://mal.test" }]) {
+    assert.equal((await criar({ camadas: [{ ...social, ...ruim }] })).status, 400, JSON.stringify(ruim));
+  }
+  const capa = { fonteDestaque: "display", textura: "amassado", focoDoFundo: 30, cabecalho: { mostrar: true, texto: "a / b", estilo: "pilulas" }, gigante: { texto: "IDEIA", contorno: false, fonte: "condensada", y: 27, cor: "marca" } };
+  assert.equal((await criar(capa)).status, 200);
+  for (const ruim of [{ fonteDestaque: "x" }, { textura: "url(x)" }, { focoDoFundo: 999 }, { cabecalho: { ...capa.cabecalho, estilo: "x" } }, { gigante: { ...capa.gigante, cor: "url(x)" } }, { gigante: { ...capa.gigante, fonte: "x" } }]) {
+    assert.equal((await criar(ruim)).status, 400, JSON.stringify(ruim));
+  }
   for (const ruim of [{ imagem: "exemplo:../../.env.server" }, { imagem: "https://mal.test/x.png" }, { imagem: "data:image/svg+xml,<svg/>" }, { filtro: "url(x)" }, { zoom: 99999 }, { foco: { x: 50, y: 50, z: 1 } }]) {
     assert.equal((await criar({ camadas: [{ ...moldura, ...ruim }] })).status, 400, JSON.stringify(ruim));
   }
