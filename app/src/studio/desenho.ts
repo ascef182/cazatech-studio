@@ -81,13 +81,13 @@ function escrever(ctx: CanvasRenderingContext2D, linhas: string[], { limpo, marc
 }
 
 // Palavra enorme atrás de tudo, uma linha por quebra, cada uma ocupando a largura.
-function textoGigante(ctx: CanvasRenderingContext2D, { texto, contorno }: NonNullable<Slide["gigante"]>, familia: string, cor: string, H: number) {
+function textoGigante(ctx: CanvasRenderingContext2D, { texto, contorno }: NonNullable<Slide["gigante"]>, familia: string, cor: string, centro: number) {
   const linhas = texto.toUpperCase().split(/[\n/]/).map((l) => l.trim()).filter(Boolean).slice(0, 4);
   const tamanhos = linhas.map((l) => {
     ctx.font = `700 100px "${familia}"`;
     return Math.min(520, (100 * LARGURA * 0.94) / Math.max(1, ctx.measureText(l).width));
   });
-  let y = (H - tamanhos.reduce((s, t) => s + t * 0.92, 0)) / 2;
+  let y = centro - tamanhos.reduce((s, t) => s + t * 0.92, 0) / 2;
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
@@ -329,7 +329,7 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
   }
   const tintaDoTopo = dividido ? (cheio ? tinta : sobreCor) : tinta;
 
-  if (slide.gigante?.texto) textoGigante(ctx, slide.gigante, slide.fonteTitulo ? FONTES[slide.fonteTitulo] : familia, destaque, H);
+  if (slide.gigante?.texto) textoGigante(ctx, slide.gigante, slide.fonteTitulo ? FONTES[slide.fonteTitulo] : familia, destaque, H * (slide.layout === "capa" || slide.layout === "topo" ? 0.66 : 0.5));
 
   for (const c of slide.camadas ?? []) if (c.atras) desenharCamada(ctx, c, escalaDaTela, cor, imagens);
 
@@ -376,6 +376,7 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
   }
 
   const larguraTexto = LARGURA - MARGEM * 2;
+  const condensada = slide.fonteTitulo === "impacto";
   const corpo = formato === "quadrado" ? 82 : 94;
 
   // Escreve uma pilha de textos dentro de uma área, diminuindo até caber.
@@ -433,6 +434,8 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
 
   const chamada: Item = { texto: slide.chamada, peso: 500, corpo: 34, linha: 44, cor: destaque };
   const titulo: Item = { familia: slide.fonteTitulo && FONTES[slide.fonteTitulo], texto: slide.caixaAlta ? slide.titulo.toUpperCase() : slide.titulo, peso: 700, corpo, linha: corpo * 1.08, cor: tinta, aperto: -0.025 };
+  if (condensada) Object.assign(titulo, { corpo: corpo * 1.65, linha: corpo * 1.6, aperto: 0 });
+  else if (slide.layout === "capa" || slide.layout === "topo") Object.assign(titulo, { corpo: corpo * 1.12, linha: corpo * 1.18 });
   const sub: Item = { texto: slide.sub, peso: 300, corpo: 40, linha: 57, cor: tinta, alfa: 0.84 };
   const botao: Item = { texto: slide.cta, peso: 700, corpo: 34, linha: 40, cor: tinta, botao: true };
   const areaTopo = f.topo + 120;
@@ -452,13 +455,13 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
     ctx.fillText("\u201C", LARGURA / 2, areaTopo);
     pilha([{ ...titulo, peso: 500, corpo: corpo * 0.86, linha: corpo }, sub, chamada, botao], { topo: areaTopo + 190, base: areaBase, ancora: "meio", centro: true });
   } else if (slide.layout === "destaque") {
-    const grande = { ...titulo, corpo: corpo * 1.3, linha: corpo * 1.38 };
+    const grande = { ...titulo, corpo: titulo.corpo * 1.3, linha: titulo.linha * 1.28 };
     const y = pilha([chamada, grande, sub, botao], { topo: areaTopo + 40, base: areaBase, ancora: "topo", centro: false });
     ctx.fillStyle = destaque;
     ctx.fillRect(MARGEM, y - 40, 120, 12);
-  } else if (slide.layout === "topo") {
+  } else if (slide.layout === "topo" || slide.layout === "capa") {
     // Texto em cima, deixando a metade de baixo para o objeto.
-    pilha([chamada, titulo, sub, botao], { topo: areaTopo, base: Math.round(H * 0.56), ancora: "topo", centro: false });
+    pilha([chamada, titulo, sub, botao], { topo: areaTopo, base: Math.round(H * 0.5), ancora: "topo", centro: slide.layout === "capa" });
   } else {
     const centro = slide.layout === "centro";
     pilha([chamada, titulo, sub, botao], { ...toda, ancora: centro ? "meio" : "base", centro });

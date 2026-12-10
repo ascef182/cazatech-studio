@@ -1,6 +1,6 @@
 // Usado pelo servidor (validação) e pelo navegador (desenho).
 export const FUNDOS = ["noite", "papel", "liso", "cor", "gradiente", "manchas", "aneis", "imagem"] as const;
-export const LAYOUTS = ["topo", "base", "centro", "destaque", "numero", "citacao", "dividido"] as const;
+export const LAYOUTS = ["capa", "topo", "base", "centro", "destaque", "numero", "citacao", "dividido"] as const;
 // Versão aberta (rodando no seu computador): sem planos e sem marca d'água.
 // Mude para `false` numa versão hospedada com teste grátis.
 export const VERSAO_ABERTA: boolean = true;
