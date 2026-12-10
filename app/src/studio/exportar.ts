@@ -91,3 +91,26 @@ export async function baixarPdf(pedido: Pedido) {
   const pdf = montarPdf(await renderizar(pedido, "image/jpeg"), 1080, FORMATOS[pedido.formato].altura);
   salvar(new Blob([pdf], { type: "application/pdf" }), `${nomeDeArquivo(pedido.nome)}.pdf`);
 }
+
+type PostDoMes = { data: string; nome: string; formato: Formato; legenda: string; slides: Slide[] };
+
+// Uma pasta por post, em ordem de data, com as imagens e a legenda.
+export async function baixarZipDoMes(posts: PostDoMes[], base: { marca: DadosDaMarca; imagens: Imagens; nome: string }, progresso: (feito: number, total: number) => void) {
+  const arquivos: Record<string, Uint8Array> = {};
+  const ordenados = [...posts].sort((a, b) => a.data.localeCompare(b.data));
+  for (const [i, post] of ordenados.entries()) {
+    progresso(i + 1, ordenados.length);
+    let pasta = `${post.data} ${nomeDeArquivo(post.nome)}`;
+    for (let n = 2; Object.keys(arquivos).some((a) => a.startsWith(`${pasta}/`)); n++) pasta = `${post.data} ${nomeDeArquivo(post.nome)} ${n}`;
+    const pedido: Pedido = { ...base, slides: post.slides, formato: post.formato, nome: post.nome };
+    if (post.formato === "linkedin") {
+      arquivos[`${pasta}/${nomeDeArquivo(post.nome)}.pdf`] = montarPdf(await renderizar(pedido, "image/jpeg"), 1080, FORMATOS.linkedin.altura);
+    } else {
+      (await renderizar(pedido, "image/png")).forEach((png, n) => (arquivos[`${pasta}/${String(n + 1).padStart(2, "0")}.png`] = png));
+    }
+    if (post.legenda) arquivos[`${pasta}/legenda.txt`] = new TextEncoder().encode(post.legenda);
+    // Devolve o controle ao navegador para a tela não travar.
+    await new Promise((ok) => setTimeout(ok));
+  }
+  salvar(new Blob([zipSync(arquivos as Record<string, Uint8Array<ArrayBuffer>>, { level: 0 })], { type: "application/zip" }), `${nomeDeArquivo(base.nome)}.zip`);
+}

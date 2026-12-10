@@ -8,12 +8,12 @@ const MENU = [
   { nome: "Início", rota: routes.InicioRoute.to, Icone: House, celular: true },
   { nome: "Modelos", rota: routes.CriarRoute.to, Icone: LayoutTemplate, celular: true },
   { nome: "Carrosséis", rota: routes.CarrosseisRoute.to, Icone: GalleryHorizontal, celular: true },
-  { nome: "Calendário", rota: routes.CalendarioRoute.to, Icone: CalendarDays, celular: false, emBreve: true },
+  { nome: "Calendário", rota: routes.CalendarioRoute.to, Icone: CalendarDays, celular: true },
   { nome: "Minha marca", rota: routes.MarcaRoute.to, Icone: Palette, celular: true },
 ];
 const RODAPE = [
   { nome: "Plano", rota: routes.PlanoRoute.to, Icone: Star, celular: false },
-  { nome: "Conta", rota: routes.ContaRoute.to, Icone: UserRound, celular: true },
+  { nome: "Conta", rota: routes.ContaRoute.to, Icone: UserRound, celular: false },
 ];
 
 export const emailDe = (usuario: AuthUser) => Object.values(usuario.identities).find(Boolean)?.id ?? "";
@@ -21,12 +21,11 @@ export const emailDe = (usuario: AuthUser) => Object.values(usuario.identities).
 export const ehDoEstudio = (caminho: string) =>
   caminho.startsWith("/editor/") || [...MENU, ...RODAPE].some((i) => i.rota === caminho);
 
-function Item({ nome, rota, Icone, emBreve }: (typeof MENU)[number] | (typeof RODAPE)[number] & { emBreve?: boolean }) {
-  const icone = <Icone size={20} strokeWidth={1.75} aria-hidden="true" />;
-  return emBreve ? (
-    <span className="item" role="link" aria-disabled="true" tabIndex={0} aria-label={`${nome} (em breve)`} data-dica={`${nome} (em breve)`}>{icone}</span>
-  ) : (
-    <NavLink className="item" to={rota} aria-label={nome} data-dica={nome}>{icone}</NavLink>
+function Item({ nome, rota, Icone }: { nome: string; rota: string; Icone: typeof Plus }) {
+  return (
+    <NavLink className="item" to={rota} aria-label={nome} data-dica={nome}>
+      <Icone size={20} strokeWidth={1.75} aria-hidden="true" />
+    </NavLink>
   );
 }
 

@@ -30,12 +30,6 @@ export const PlanoPage = () => (
   </Pagina>
 );
 
-export const CalendarioPage = () => (
-  <Pagina titulo="Calendário">
-    <Vazio titulo="O calendário é a próxima entrega" texto="Você vai arrastar os carrosséis pelos dias do mês." />
-  </Pagina>
-);
-
 export const NotFoundPage = () => (
   <main className="p-8 text-center">
     <h1 className="text-3xl">Página não encontrada</h1>
