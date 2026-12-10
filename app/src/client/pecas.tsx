@@ -1,0 +1,46 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import { carregarFontes, desenhar, type Opcoes } from "../studio/desenho";
+import { type Slide } from "../studio/opcoes";
+
+export const MARCA_DE_EXEMPLO = { name: "Sua marca", handle: "@suamarca", color: "#DB2777", theme: "claro" };
+
+export function Tela({ slide, largura = 360, className = "", ...opcoes }: { slide: Slide; largura?: number; className?: string } & Opcoes) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let vivo = true;
+    carregarFontes().then(() => {
+      if (vivo && ref.current) desenhar(ref.current, slide, opcoes, largura);
+    });
+    return () => {
+      vivo = false;
+    };
+  });
+  return <canvas ref={ref} role="img" aria-label={slide.titulo || "Slide sem título"} className={className} />;
+}
+
+export function Pagina({ titulo, resumo, acoes, children }: { titulo: ReactNode; resumo?: string; acoes?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
+        <div>
+          <h1 className="text-2xl">{titulo}</h1>
+          {resumo && <p className="mt-0.5 text-sm">{resumo}</p>}
+        </div>
+        {acoes}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function Vazio({ titulo, texto, children }: { titulo: string; texto: string; children?: ReactNode }) {
+  return (
+    <div className="cartao flex flex-col items-center !py-14 text-center">
+      <h2 className="text-lg">{titulo}</h2>
+      <p className="mt-1 max-w-sm text-sm">{texto}</p>
+      {children && <div className="mt-5">{children}</div>}
+    </div>
+  );
+}
+
+export const Erro = () => <p className="cartao text-erro text-sm" role="alert">Não foi possível carregar. Atualize a página.</p>;

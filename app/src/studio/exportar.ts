@@ -1,0 +1,87 @@
+// Gera os arquivos no próprio navegador: nada é enviado a servidor.
+import { zipSync } from "fflate";
+import { carregarFontes, desenhar } from "./desenho";
+import { FORMATOS, type DadosDaMarca, type Formato, type Slide } from "./opcoes";
+
+type Pedido = { slides: Slide[]; marca: DadosDaMarca; formato: Formato; nome: string };
+
+export const nomeDeArquivo = (nome: string) => nome.replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 60) || "carrossel";
+
+async function imagens({ slides, marca, formato }: Pedido, tipo: "image/png" | "image/jpeg") {
+  await carregarFontes();
+  const canvas = document.createElement("canvas");
+  const saida: Uint8Array<ArrayBuffer>[] = [];
+  for (const [indice, slide] of slides.entries()) {
+    desenhar(canvas, slide, { marca, formato, indice, total: slides.length });
+    const blob = await new Promise<Blob>((ok, erro) => canvas.toBlob((b) => (b ? ok(b) : erro(new Error("sem imagem"))), tipo, 0.92));
+    saida.push(new Uint8Array(await blob.arrayBuffer()));
+  }
+  return saida;
+}
+
+function salvar(blob: Blob, nome: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function baixarZip(pedido: Pedido) {
+  const arquivos = Object.fromEntries((await imagens(pedido, "image/png")).map((b, i) => [`${String(i + 1).padStart(2, "0")}.png`, b]));
+  // PNG já é comprimido: level 0 só empacota.
+  salvar(new Blob([zipSync(arquivos, { level: 0 })], { type: "application/zip" }), `${nomeDeArquivo(pedido.nome)}.zip`);
+}
+
+// PDF mínimo: uma página por slide, cada uma com a imagem JPEG inteira.
+export function montarPdf(jpegs: Uint8Array[], largura: number, altura: number) {
+  const codificar = new TextEncoder();
+  const partes: Uint8Array[] = [];
+  const posicoes: number[] = [];
+  let tamanho = 0;
+  const escrever = (p: string | Uint8Array) => {
+    const b = typeof p === "string" ? codificar.encode(p) : p;
+    partes.push(b);
+    tamanho += b.length;
+  };
+  const objeto = (n: number, corpo: string, fluxo?: Uint8Array) => {
+    posicoes[n] = tamanho;
+    escrever(`${n} 0 obj\n${corpo}\n`);
+    if (fluxo) {
+      escrever("stream\n");
+      escrever(fluxo);
+      escrever("\nendstream\n");
+    }
+    escrever("endobj\n");
+  };
+
+  escrever("%PDF-1.4\n");
+  objeto(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  objeto(2, `<< /Type /Pages /Count ${jpegs.length} /Kids [${jpegs.map((_, i) => `${3 + i * 3} 0 R`).join(" ")}] >>`);
+  jpegs.forEach((jpeg, i) => {
+    const pagina = 3 + i * 3;
+    const desenho = `q ${largura} 0 0 ${altura} 0 0 cm /Im Do Q`;
+    objeto(pagina, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${largura} ${altura}] /Resources << /XObject << /Im ${pagina + 2} 0 R >> >> /Contents ${pagina + 1} 0 R >>`);
+    objeto(pagina + 1, `<< /Length ${desenho.length} >>`, codificar.encode(desenho));
+    objeto(pagina + 2, `<< /Type /XObject /Subtype /Image /Width ${largura} /Height ${altura} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>`, jpeg);
+  });
+  const total = 3 + jpegs.length * 3;
+  const inicioDaTabela = tamanho;
+  escrever(`xref\n0 ${total}\n0000000000 65535 f \n`);
+  for (let n = 1; n < total; n++) escrever(`${String(posicoes[n]).padStart(10, "0")} 00000 n \n`);
+  escrever(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${inicioDaTabela}\n%%EOF\n`);
+
+  const pdf = new Uint8Array(tamanho);
+  let i = 0;
+  for (const p of partes) {
+    pdf.set(p, i);
+    i += p.length;
+  }
+  return pdf;
+}
+
+export async function baixarPdf(pedido: Pedido) {
+  const pdf = montarPdf(await imagens(pedido, "image/jpeg"), 1080, FORMATOS[pedido.formato].altura);
+  salvar(new Blob([pdf], { type: "application/pdf" }), `${nomeDeArquivo(pedido.nome)}.pdf`);
+}

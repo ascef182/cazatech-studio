@@ -1,0 +1,180 @@
+// Ataca o servidor local em execução. Uso: LOG_SERVIDOR=arquivo.log node tests/seguranca.mjs
+// O log é a saída de `wasp start`, de onde saem os links de confirmação (envio de e-mail simulado).
+// Cria usuários de teste no banco LOCAL. O servidor só aceita um número limitado de rodadas
+// a cada 15 minutos; reinicie-o para zerar os contadores.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const API = process.env.API ?? "http://localhost:3001";
+const ORIGEM_DO_APP = process.env.ORIGEM_APP ?? "http://localhost:3200";
+const LOG = process.env.LOG_SERVIDOR;
+assert.ok(LOG, "Defina LOG_SERVIDOR com o arquivo de log do servidor.");
+assert.match(API, /^http:\/\/(localhost|127\.0\.0\.1):/, "Este teste só roda contra um servidor local.");
+
+const rodada = Date.now().toString(36);
+const SENHA = "senha-de-teste-1";
+let falhas = 0;
+
+async function teste(nome, fn) {
+  try {
+    await fn();
+    console.log("ok    ", nome);
+  } catch (e) {
+    falhas++;
+    console.log("FALHOU", nome, "\n       ", e.message.split("\n")[0]);
+  }
+}
+
+async function post(caminho, corpo, { sessao, cabecalhos, cru } = {}) {
+  const r = await fetch(API + caminho, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(sessao && { authorization: `Bearer ${sessao}` }), ...cabecalhos },
+    body: cru ?? JSON.stringify(corpo ?? {}),
+  });
+  const texto = await r.text();
+  let dados = null;
+  try { dados = JSON.parse(texto); } catch {}
+  return { status: r.status, dados, texto, cabecalhos: r.headers };
+}
+
+const op = (nome, args, sessao) => post(`/operations/${nome}`, { json: args ?? null }, { sessao });
+
+async function tokenDoEmail(email) {
+  for (let i = 0; i < 50; i++) {
+    const trecho = readFileSync(LOG, "utf8").split(email).slice(1).join(email);
+    const achado = trecho.match(/email-verification\?token=([\w.-]+)/);
+    if (achado) return achado[1];
+    await new Promise((ok) => setTimeout(ok, 200));
+  }
+  throw new Error("Link de confirmação não apareceu no log.");
+}
+
+async function criarUsuario(apelido) {
+  const email = `${apelido}-${rodada}@exemplo.test`;
+  assert.equal((await post("/auth/email/signup", { email, password: SENHA })).status, 200, "cadastro");
+  const antes = await post("/auth/email/login", { email, password: SENHA });
+  assert.equal(antes.status, 401, "não pode entrar sem confirmar o e-mail");
+  assert.equal((await post("/auth/email/verify-email", { token: await tokenDoEmail(email) })).status, 200, "confirmação");
+  const entrada = await post("/auth/email/login", { email, password: SENHA });
+  assert.equal(entrada.status, 200, "login");
+  return { email, sessao: entrada.dados.sessionId };
+}
+
+const slide = { chamada: "a", titulo: "b", sub: "c", cta: "" };
+const marca = { name: "Marca A", handle: "@a", area: "teste", tone: "Descontraído", color: "#112233", theme: "claro" };
+
+let a, b, marcaA, carrosselA;
+
+await teste("cadastro, confirmação obrigatória e login", async () => {
+  a = await criarUsuario("ana");
+  b = await criarUsuario("bia");
+});
+if (!a || !b) process.exit(1);
+
+await teste("toda operação exige login", async () => {
+  for (const nome of ["get-minha-marca", "salvar-marca", "listar-carrosseis", "obter-carrossel", "criar-carrossel", "atualizar-carrossel", "apagar-carrossel"]) {
+    assert.equal((await op(nome, {})).status, 401, nome);
+    assert.equal((await op(nome, {}, "sessao-inventada")).status, 401, `${nome} com sessão falsa`);
+  }
+});
+
+await teste("dono cria marca e carrossel", async () => {
+  const m = await op("salvar-marca", marca, a.sessao);
+  assert.equal(m.status, 200);
+  marcaA = m.dados.json;
+  const c = await op("criar-carrossel", { brandId: marcaA.id, title: "Segredo da Ana", format: "retrato", status: "rascunho", date: "2026-12-20", slides: [slide] }, a.sessao);
+  assert.equal(c.status, 200, c.texto);
+  carrosselA = c.dados.json;
+});
+
+await teste("outro usuário não vê, não muda e não apaga (IDOR / outro tenant)", async () => {
+  assert.deepEqual((await op("listar-carrosseis", null, b.sessao)).dados.json, []);
+  assert.equal((await op("get-minha-marca", null, b.sessao)).dados.json, null);
+  assert.equal((await op("obter-carrossel", { id: carrosselA.id }, b.sessao)).status, 404);
+  const edicao = { id: carrosselA.id, title: "invadido", format: "retrato", status: "postado", date: null, slides: [slide] };
+  assert.equal((await op("atualizar-carrossel", edicao, b.sessao)).status, 404);
+  assert.equal((await op("apagar-carrossel", { id: carrosselA.id }, b.sessao)).status, 404);
+  const comMarcaAlheia = { brandId: marcaA.id, title: "x", format: "retrato", status: "rascunho", date: null, slides: [slide] };
+  assert.equal((await op("criar-carrossel", comMarcaAlheia, b.sessao)).status, 404);
+  assert.equal((await op("obter-carrossel", { id: carrosselA.id }, a.sessao)).dados.json.title, "Segredo da Ana");
+});
+
+await teste("o servidor recusa userId enviado pelo navegador", async () => {
+  assert.equal((await op("salvar-marca", { ...marca, userId: "outro" }, b.sessao)).status, 400);
+  assert.equal((await op("salvar-marca", { ...marca, id: marcaA.id }, b.sessao)).status, 400);
+});
+
+await teste("SQL Injection: id é recusado e texto é guardado como texto", async () => {
+  for (const id of ["' OR '1'='1", "1; DROP TABLE \"User\";--", { not: null }]) {
+    assert.equal((await op("obter-carrossel", { id }, a.sessao)).status, 400);
+    assert.equal((await op("apagar-carrossel", { id }, a.sessao)).status, 400);
+  }
+  const nome = "'; DROP TABLE \"Brand\";--";
+  assert.equal((await op("salvar-marca", { ...marca, name: nome }, a.sessao)).status, 200);
+  assert.equal((await op("get-minha-marca", null, a.sessao)).dados.json.name, nome);
+});
+
+await teste("entradas grandes ou erradas são recusadas", async () => {
+  assert.equal((await op("salvar-marca", { ...marca, name: "x".repeat(41) }, a.sessao)).status, 400);
+  assert.equal((await op("salvar-marca", { ...marca, color: "red;background:url(//mal)" }, a.sessao)).status, 400);
+  const base = { brandId: marcaA.id, title: "x", format: "retrato", status: "rascunho", date: null };
+  assert.equal((await op("criar-carrossel", { ...base, slides: Array(13).fill(slide) }, a.sessao)).status, 400);
+  assert.equal((await op("salvar-marca", { ...marca, area: "x".repeat(200_000) }, a.sessao)).status, 413);
+});
+
+await teste("fundo e layout só aceitam valores da lista", async () => {
+  const base = { brandId: marcaA.id, title: "x", format: "retrato", status: "rascunho", date: null };
+  for (const extra of [{ fundo: "url(https://mal.test/x)" }, { layout: "<script>" }, { imagem: "https://mal.test/x.svg" }]) {
+    const r = await op("criar-carrossel", { ...base, slides: [{ ...slide, ...extra }] }, a.sessao);
+    assert.equal(r.status, 400, JSON.stringify(extra));
+  }
+});
+
+await teste("CORS libera somente o endereço do app", async () => {
+  for (const origem of ["https://site-malicioso.test", "http://localhost:9999", "null"]) {
+    const r = await fetch(`${API}/operations/listar-carrosseis`, { method: "OPTIONS", headers: { origin: origem, "access-control-request-method": "POST" } });
+    assert.equal(r.headers.get("access-control-allow-origin"), ORIGEM_DO_APP, origem);
+  }
+});
+
+await teste("CSRF: formulário de outro site não é lido e cookie não autentica", async () => {
+  const form = await post("/auth/email/login", null, { cabecalhos: { "content-type": "application/x-www-form-urlencoded" }, cru: `email=${a.email}&password=${SENHA}` });
+  assert.ok(form.status >= 400, `status ${form.status}`);
+  const comCookie = await post("/operations/listar-carrosseis", { json: null }, { cabecalhos: { cookie: `sessionId=${a.sessao}` } });
+  assert.equal(comCookie.status, 401);
+});
+
+await teste("cabeçalhos de proteção", async () => {
+  const r = await fetch(`${API}/auth/me`);
+  assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+  assert.ok(r.headers.get("strict-transport-security"));
+  assert.ok(r.headers.get("content-security-policy"));
+  assert.equal(r.headers.get("x-powered-by"), null);
+});
+
+await teste("não revela se um e-mail existe", async () => {
+  const errada = await post("/auth/email/login", { email: a.email, password: "outra-senha-1" });
+  const inexistente = await post("/auth/email/login", { email: `ninguem-${rodada}@exemplo.test`, password: "outra-senha-1" });
+  assert.equal(errada.status, 401);
+  assert.equal(inexistente.status, 401);
+  assert.equal(errada.texto, inexistente.texto);
+  assert.equal((await post("/auth/email/signup", { email: a.email, password: SENHA })).status, 200);
+});
+
+await teste("sair invalida a sessão", async () => {
+  assert.equal((await post("/auth/logout", {}, { sessao: b.sessao })).status, 200);
+  assert.equal((await op("listar-carrosseis", null, b.sessao)).status, 401);
+});
+
+await teste("rajada de senhas é bloqueada", async () => {
+  const email = `alvo-${rodada}@exemplo.test`;
+  const respostas = [];
+  for (let i = 0; i < 12; i++) respostas.push((await post("/auth/email/login", { email, password: `chute-${i}-123` })).status);
+  assert.ok(respostas.slice(0, 10).every((s) => s === 401), respostas.join());
+  assert.equal(respostas.at(-1), 429, respostas.join());
+  // variar maiúsculas não escapa do limite
+  assert.equal((await post("/auth/email/login", { email: email.toUpperCase(), password: "chute-123" })).status, 429);
+});
+
+console.log(falhas ? `\n${falhas} teste(s) falharam.` : "\nTodos os testes passaram.");
+process.exit(falhas ? 1 : 0);

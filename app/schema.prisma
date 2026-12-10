@@ -1,0 +1,52 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id        String     @id @default(uuid())
+  createdAt DateTime   @default(now())
+  email     String?    @unique
+  brands    Brand[]
+  carousels Carousel[]
+}
+
+model Brand {
+  id        String     @id @default(uuid())
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  name      String
+  handle    String     @default("")
+  area      String     @default("")
+  tone      String     @default("")
+  color     String     @default("#F472B6")
+  theme     String     @default("claro")
+  carousels Carousel[]
+
+  @@unique([id, userId])
+  @@index([userId])
+}
+
+model Carousel {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  // A chave composta faz o próprio banco recusar a marca de outra pessoa.
+  brand     Brand     @relation(fields: [brandId, userId], references: [id, userId], onDelete: Cascade)
+  brandId   String
+  title     String
+  format    String    @default("retrato")
+  status    String    @default("rascunho")
+  date      DateTime? @db.Date
+  slides    Json
+
+  @@index([userId, date])
+}

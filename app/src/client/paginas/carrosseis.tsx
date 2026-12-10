@@ -1,0 +1,99 @@
+import { Copy, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { type Carousel } from "wasp/entities";
+import { apagarCarrossel, criarCarrossel, getMinhaMarca, listarCarrosseis, useQuery } from "wasp/client/operations";
+import { Link, routes } from "wasp/client/router";
+import { type DadosDaMarca, type Formato, type Slide } from "../../studio/opcoes";
+import { Erro, MARCA_DE_EXEMPLO, Pagina, Tela, Vazio } from "../pecas";
+
+export const NOMES_DE_STATUS: Record<string, string> = { rascunho: "Rascunho", pronto: "Pronto", postado: "Postado" };
+
+export function CartaoCarrossel({ carrossel: c, marca, comAcoes }: { carrossel: Carousel; marca: DadosDaMarca; comAcoes?: boolean }) {
+  const [confirmar, setConfirmar] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const slides = c.slides as unknown as Slide[];
+
+  async function tentar(acao: () => Promise<unknown>) {
+    setAviso("");
+    try {
+      await acao();
+    } catch {
+      setAviso("Não deu certo. Tente de novo.");
+    }
+  }
+  const duplicar = () =>
+    tentar(() =>
+      criarCarrossel({
+        brandId: c.brandId,
+        title: `${c.title} (cópia)`.slice(0, 80),
+        format: c.format as Formato,
+        status: "rascunho",
+        date: null,
+        slides,
+      }),
+    );
+
+  return (
+    <article className="cartao !p-3">
+      <Link to={routes.EditorRoute.to} params={{ id: c.id }} className="bg-superficie flex aspect-[4/5] items-center justify-center overflow-hidden rounded-xl p-3" aria-label={`Abrir ${c.title}`}>
+        <Tela slide={slides[0]} marca={marca} formato={c.format as Formato} indice={0} total={slides.length} className="shadow-suave max-h-full max-w-full rounded-md" />
+      </Link>
+      <h3 className="mt-3 truncate text-sm">{c.title}</h3>
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        <span className={`etiqueta etiqueta-${c.status}`}>{NOMES_DE_STATUS[c.status]}</span>
+        <span className="text-xs">{slides.length} slides</span>
+      </div>
+      {comAcoes && (
+        <div className="border-borda mt-3 flex justify-end gap-1 border-t pt-2">
+          {confirmar ? (
+            <>
+              <button type="button" className="btn btn-texto" onClick={() => setConfirmar(false)}>Manter</button>
+              <button type="button" className="btn btn-secundaria text-erro" onClick={() => tentar(() => apagarCarrossel({ id: c.id }))}>Excluir de vez</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn btn-texto btn-icone" aria-label={`Duplicar ${c.title}`} onClick={duplicar}><Copy size={16} aria-hidden="true" /></button>
+              <button type="button" className="btn btn-texto btn-icone" aria-label={`Excluir ${c.title}`} onClick={() => setConfirmar(true)}><Trash2 size={16} aria-hidden="true" /></button>
+            </>
+          )}
+        </div>
+      )}
+      {aviso && <p className="text-erro mt-2 text-xs" role="alert">{aviso}</p>}
+    </article>
+  );
+}
+
+const FILTROS = [["", "Todos"], ["rascunho", "Rascunhos"], ["pronto", "Prontos"], ["postado", "Postados"]];
+
+export function CarrosseisPage() {
+  const marca = useQuery(getMinhaMarca);
+  const lista = useQuery(listarCarrosseis);
+  const [filtro, setFiltro] = useState("");
+  if (lista.error || marca.error) return <Erro />;
+  if (lista.isLoading || marca.isLoading) return null;
+  const visiveis = (lista.data ?? []).filter((c) => !filtro || c.status === filtro);
+
+  return (
+    <Pagina
+      titulo="Meus carrosséis"
+      resumo={`${lista.data?.length ?? 0} no total`}
+      acoes={
+        <div className="segmentado" role="group" aria-label="Filtrar por situação">
+          {FILTROS.map(([valor, nome]) => (
+            <button key={nome} type="button" aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>{nome}</button>
+          ))}
+        </div>
+      }
+    >
+      {visiveis.length ? (
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+          {visiveis.map((c) => <CartaoCarrossel key={c.id} carrossel={c} marca={marca.data ?? MARCA_DE_EXEMPLO} comAcoes />)}
+        </div>
+      ) : (
+        <Vazio titulo={filtro ? "Nada nesta situação" : "Nenhum carrossel ainda"} texto={filtro ? "Troque o filtro para ver os outros." : "Comece por um modelo pronto."}>
+          {!filtro && <Link to={routes.CriarRoute.to} className="btn btn-primaria">Ver modelos</Link>}
+        </Vazio>
+      )}
+    </Pagina>
+  );
+}

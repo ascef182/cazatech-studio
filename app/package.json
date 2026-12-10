@@ -1,0 +1,35 @@
+{
+  "name": "cazatech-studio",
+  "type": "module",
+  "workspaces": [
+    ".wasp/out/*",
+    ".wasp/out/sdk/wasp"
+  ],
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express-rate-limit": "^8.7.5",
+    "fflate": "^0.8.3",
+    "lucide-react": "^0.525.0",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "react-router": "^8.0.1",
+    "tailwindcss": "^4.1.18",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.1",
+    "@types/cors": "^2.8.5",
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.7",
+    "@wasp.sh/spec": "file:.wasp/spec",
+    "prisma": "5.19.1",
+    "typescript": "6.0.3",
+    "vite": "^8.1.0",
+    "vitest": "^4.1.9"
+  },
+  "scripts": {
+    "test:seguranca": "node tests/seguranca.mjs",
+    "cabecalhos": "node scripts/cabecalhos.mjs"
+  }
+}
