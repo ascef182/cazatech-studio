@@ -1,7 +1,7 @@
 // Desenha um slide em canvas: a prévia e o arquivo baixado saem do mesmo código.
-import { FORMATOS, type DadosDaMarca, type Formato, type Slide } from "./opcoes";
+import { FONTES, FORMATOS, type DadosDaMarca, type Formato, type Imagens, type Slide } from "./opcoes";
 
-export type Opcoes = { formato: Formato; marca: DadosDaMarca; indice: number; total: number; marcaDagua?: boolean };
+export type Opcoes = { formato: Formato; marca: DadosDaMarca; indice: number; total: number; imagens?: Imagens; marcaDagua?: boolean };
 
 const LARGURA = 1080;
 const MARGEM = 96;
@@ -15,7 +15,7 @@ const ehClara = (hex: string) => {
 };
 
 export const carregarFontes = () =>
-  Promise.all([300, 500, 700].map((peso) => document.fonts.load(`${peso} 40px Satoshi`)));
+  Promise.all(Object.values(FONTES).flatMap((familia) => [300, 500, 700].map((peso) => document.fonts.load(`${peso} 40px ${familia}`))));
 
 function quebrar(ctx: CanvasRenderingContext2D, texto: string, largura: number) {
   const linhas: string[] = [];
@@ -50,8 +50,11 @@ function mancha(ctx: CanvasRenderingContext2D, x: number, y: number, raio: numbe
   ctx.fillRect(x - raio, y - raio, raio * 2, raio * 2);
 }
 
+type Item = { texto: string; peso: number; corpo: number; linha: number; cor: string; alfa?: number; aperto?: number; botao?: boolean };
+type Area = { topo: number; base: number; ancora: "topo" | "meio" | "base"; centro: boolean };
+
 export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes, largura = LARGURA) {
-  const { formato, marca, indice, total, marcaDagua = true } = opcoes;
+  const { formato, marca, indice, total, imagens, marcaDagua = true } = opcoes;
   const f = FORMATOS[formato];
   const H = f.altura;
   canvas.width = largura;
@@ -59,19 +62,33 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
   const ctx = canvas.getContext("2d")!;
   ctx.scale(largura / LARGURA, largura / LARGURA);
   ctx.textBaseline = "top";
+  const familia = FONTES[marca.font as keyof typeof FONTES] ?? FONTES.moderna;
+  const fonte = (peso: number, px: number) => `${peso} ${px}px ${familia}`;
 
   const cor = /^#[0-9a-f]{6}$/i.test(marca.color) ? marca.color : "#F472B6";
-  const escuro = marca.theme === "escuro";
+  const foto = slide.fundo === "imagem" ? imagens?.get(slide.imagem ?? "") : undefined;
+  const escuro = !!foto || marca.theme === "escuro";
   const cheio = slide.fundo === "cor";
   const base = cheio ? cor : escuro ? "#121118" : "#FFFFFF";
   const tinta = (cheio ? !ehClara(cor) : escuro) ? "#FFFFFF" : "#17141F";
   // Texto de destaque precisa de contraste: escurece cores claras no fundo branco.
   const destaque = cheio ? tinta : escuro ? clarear(cor, 0.4) : ehClara(cor) ? `rgb(${rgb(cor).map((c) => Math.round(c * 0.62)).join(",")})` : cor;
+  const sobreCor = ehClara(cor) ? "#17141F" : "#FFFFFF";
 
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, LARGURA, H);
   const forca = escuro ? 0.55 : 0.4;
-  if (slide.fundo === "gradiente") {
+  if (foto) {
+    const escala = Math.max(LARGURA / foto.width, H / foto.height);
+    ctx.drawImage(foto, (LARGURA - foto.width * escala) / 2, (H - foto.height * escala) / 2, foto.width * escala, foto.height * escala);
+    // Véu escuro para o texto continuar legível sobre qualquer foto.
+    const veu = ctx.createLinearGradient(0, 0, 0, H);
+    veu.addColorStop(0, "rgba(10,8,16,0.55)");
+    veu.addColorStop(0.45, "rgba(10,8,16,0.45)");
+    veu.addColorStop(1, "rgba(10,8,16,0.82)");
+    ctx.fillStyle = veu;
+    ctx.fillRect(0, 0, LARGURA, H);
+  } else if (slide.fundo === "gradiente") {
     const g = ctx.createLinearGradient(0, 0, LARGURA * 0.4, H);
     g.addColorStop(0, alfa(cor, 0));
     g.addColorStop(1, alfa(cor, forca));
@@ -91,84 +108,122 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
     }
   }
 
-  // Assinatura da marca
-  ctx.fillStyle = cheio ? tinta : cor;
-  ctx.beginPath();
-  ctx.roundRect(MARGEM, f.topo + 2, 42, 42, [21, 21, 21, 6]);
-  ctx.fill();
-  ctx.fillStyle = tinta;
-  ctx.font = "700 32px Satoshi";
-  ctx.fillText(marca.name, MARGEM + 60, f.topo + 7);
+  const dividido = slide.layout === "dividido";
+  const meio = Math.round(H * 0.52);
+  if (dividido) {
+    ctx.fillStyle = cheio ? "rgba(0,0,0,0.22)" : cor;
+    ctx.fillRect(0, 0, LARGURA, meio);
+  }
+  const tintaDoTopo = dividido ? (cheio ? tinta : sobreCor) : tinta;
 
-  // Bloco de texto: diminui até caber.
+  // Assinatura: logo enviado ou nome da marca
+  const logo = imagens?.get(marca.logoId ?? "");
+  if (logo) {
+    const escala = Math.min(64 / logo.height, 300 / logo.width);
+    // Sobre cor ou foto, uma base branca mantém qualquer logo visível.
+    if (cheio || dividido || escuro) {
+      ctx.fillStyle = "rgba(255,255,255,0.94)";
+      ctx.beginPath();
+      ctx.roundRect(MARGEM - 18, f.topo - 14, logo.width * escala + 36, logo.height * escala + 28, 18);
+      ctx.fill();
+    }
+    ctx.drawImage(logo, MARGEM, f.topo, logo.width * escala, logo.height * escala);
+  } else {
+    ctx.fillStyle = dividido || cheio ? tintaDoTopo : cor;
+    ctx.beginPath();
+    ctx.roundRect(MARGEM, f.topo + 2, 42, 42, [21, 21, 21, 6]);
+    ctx.fill();
+    ctx.fillStyle = tintaDoTopo;
+    ctx.font = fonte(700, 32);
+    ctx.fillText(marca.name, MARGEM + 60, f.topo + 7);
+  }
+
+  const larguraTexto = LARGURA - MARGEM * 2;
+  const corpo = formato === "quadrado" ? 82 : 94;
+
+  // Escreve uma pilha de textos dentro de uma área, diminuindo até caber.
+  function pilha(itens: Item[], area: Area) {
+    const cheios = itens.filter((i) => i.texto.trim());
+    const montar = (k: number) => {
+      const blocos = cheios.map((i) => {
+        ctx.font = fonte(i.peso, i.corpo * k);
+        ctx.letterSpacing = `${(i.aperto ?? 0) * i.corpo * k}px`;
+        const linhas = i.botao ? [i.texto] : quebrar(ctx, i.texto, larguraTexto);
+        return { ...i, linhas, altura: i.botao ? 84 * k : linhas.length * i.linha * k };
+      });
+      const altura = blocos.reduce((s, b) => s + b.altura, 0) + 34 * k * Math.max(0, blocos.length - 1);
+      return { blocos, altura, k };
+    };
+    let m = montar(1);
+    while (m.altura > area.base - area.topo && m.k > 0.35) m = montar(m.k - 0.05);
+
+    let y = area.ancora === "topo" ? area.topo : area.ancora === "base" ? area.base - m.altura : area.topo + (area.base - area.topo - m.altura) / 2;
+    const inicio = y;
+    const x = area.centro ? LARGURA / 2 : MARGEM;
+    for (const b of m.blocos) {
+      ctx.font = fonte(b.peso, b.corpo * m.k);
+      ctx.letterSpacing = `${(b.aperto ?? 0) * b.corpo * m.k}px`;
+      ctx.textAlign = area.centro ? "center" : "left";
+      if (b.botao) {
+        const w = Math.min(larguraTexto, ctx.measureText(b.texto).width + 80 * m.k);
+        const px = area.centro ? (LARGURA - w) / 2 : MARGEM;
+        ctx.fillStyle = cheio || foto ? "#FFFFFF" : cor;
+        ctx.beginPath();
+        ctx.roundRect(px, y, w, b.altura, b.altura / 2);
+        ctx.fill();
+        ctx.fillStyle = cheio ? cor : foto ? "#17141F" : sobreCor;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(b.texto, px + w / 2, y + b.altura / 2, w - 40);
+        ctx.textBaseline = "top";
+      } else {
+        ctx.fillStyle = b.cor;
+        ctx.globalAlpha = b.alfa ?? 1;
+        b.linhas.forEach((linha, n) => ctx.fillText(linha, x, y + n * b.linha * m.k));
+        ctx.globalAlpha = 1;
+      }
+      y += b.altura + 34 * m.k;
+    }
+    ctx.letterSpacing = "0px";
+    return inicio;
+  }
+
+  const chamada: Item = { texto: slide.chamada, peso: 500, corpo: 34, linha: 44, cor: destaque };
+  const titulo: Item = { texto: slide.titulo, peso: 700, corpo, linha: corpo * 1.08, cor: tinta, aperto: -0.025 };
+  const sub: Item = { texto: slide.sub, peso: 300, corpo: 40, linha: 57, cor: tinta, alfa: 0.84 };
+  const botao: Item = { texto: slide.cta, peso: 700, corpo: 34, linha: 40, cor: tinta, botao: true };
   const areaTopo = f.topo + 120;
   const areaBase = H - f.base - 90;
-  const larguraTexto = LARGURA - MARGEM * 2;
-  const centro = slide.layout === "centro";
-  const grande = slide.layout === "destaque";
-  const corpo = (formato === "quadrado" ? 82 : 94) * (grande ? 1.3 : 1);
+  const toda = { topo: areaTopo, base: areaBase };
 
-  const montar = (k: number) => {
-    const blocos = [
-      { texto: slide.chamada, fonte: `500 ${34 * k}px Satoshi`, linha: 44 * k, cor: destaque, alfa: 1, espaco: 0 },
-      { texto: slide.titulo, fonte: `700 ${corpo * k}px Satoshi`, linha: corpo * 1.07 * k, cor: tinta, alfa: 1, espaco: -0.03 * corpo * k },
-      { texto: slide.sub, fonte: `300 ${40 * k}px Satoshi`, linha: 57 * k, cor: tinta, alfa: 0.82, espaco: 0 },
-    ]
-      .filter((b) => b.texto.trim())
-      .map((b) => {
-        ctx.font = b.fonte;
-        ctx.letterSpacing = `${b.espaco}px`;
-        return { ...b, linhas: quebrar(ctx, b.texto, larguraTexto) };
-      });
-    const vao = 34 * k;
-    const botao = slide.cta.trim() ? 84 * k : 0;
-    const altura = blocos.reduce((s, b) => s + b.linhas.length * b.linha, 0) + vao * Math.max(0, blocos.length - 1) + (botao ? botao + vao : 0);
-    return { blocos, vao, botao, altura, k };
-  };
-  let m = montar(1);
-  while (m.altura > areaBase - areaTopo && m.k > 0.4) m = montar(m.k - 0.05);
-
-  let y = centro ? areaTopo + (areaBase - areaTopo - m.altura) / 2 : grande ? areaTopo + 40 : areaBase - m.altura;
-  if (grande) {
+  if (dividido) {
+    pilha([{ ...chamada, cor: tintaDoTopo }, { ...titulo, cor: tintaDoTopo }], { topo: areaTopo, base: meio - 60, ancora: "base", centro: false });
+    pilha([sub, botao], { topo: meio + 70, base: areaBase, ancora: "topo", centro: false });
+  } else if (slide.layout === "numero") {
+    // A chamada vira o número (ou a palavra) em tamanho gigante.
+    pilha([{ ...chamada, peso: 700, corpo: 220, linha: 230, aperto: -0.04 }, titulo, sub, botao], { ...toda, ancora: "base", centro: false });
+  } else if (slide.layout === "citacao") {
+    ctx.fillStyle = destaque;
+    ctx.font = fonte(700, 240);
+    ctx.textAlign = "center";
+    ctx.fillText("\u201C", LARGURA / 2, areaTopo);
+    pilha([{ ...titulo, peso: 500, corpo: corpo * 0.86, linha: corpo }, sub, chamada, botao], { topo: areaTopo + 190, base: areaBase, ancora: "meio", centro: true });
+  } else if (slide.layout === "destaque") {
+    const grande = { ...titulo, corpo: corpo * 1.3, linha: corpo * 1.38 };
+    const y = pilha([chamada, grande, sub, botao], { topo: areaTopo + 40, base: areaBase, ancora: "topo", centro: false });
     ctx.fillStyle = destaque;
     ctx.fillRect(MARGEM, y - 40, 120, 12);
-  }
-  const x = centro ? LARGURA / 2 : MARGEM;
-  ctx.textAlign = centro ? "center" : "left";
-  for (const b of m.blocos) {
-    ctx.font = b.fonte;
-    ctx.letterSpacing = `${b.espaco}px`;
-    ctx.fillStyle = b.cor;
-    ctx.globalAlpha = b.alfa;
-    for (const linha of b.linhas) {
-      ctx.fillText(linha, x, y);
-      y += b.linha;
-    }
-    ctx.globalAlpha = 1;
-    y += m.vao;
-  }
-  ctx.letterSpacing = "0px";
-  if (m.botao) {
-    ctx.font = `700 ${34 * m.k}px Satoshi`;
-    const w = Math.min(larguraTexto, ctx.measureText(slide.cta).width + 80 * m.k);
-    const inicio = centro ? (LARGURA - w) / 2 : MARGEM;
-    ctx.fillStyle = cheio ? tinta : cor;
-    ctx.beginPath();
-    ctx.roundRect(inicio, y, w, m.botao, m.botao / 2);
-    ctx.fill();
-    ctx.fillStyle = cheio ? cor : ehClara(cor) ? "#17141F" : "#FFFFFF";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(slide.cta, inicio + w / 2, y + m.botao / 2, w - 40);
-    ctx.textBaseline = "top";
+  } else {
+    const centro = slide.layout === "centro";
+    pilha([chamada, titulo, sub, botao], { ...toda, ancora: centro ? "meio" : "base", centro });
   }
 
   // Rodapé (o PDF do LinkedIn sai sem)
   if (formato !== "linkedin") {
     const yr = H - f.base - 16;
-    ctx.font = "500 28px Satoshi";
+    ctx.font = fonte(500, 28);
     ctx.fillStyle = tinta;
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.6;
     ctx.textAlign = "left";
     ctx.fillText(marca.handle || `${indice + 1} de ${total}`, MARGEM, yr, 600);
     ctx.globalAlpha = 1;
@@ -178,11 +233,12 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
   }
   if (marcaDagua) {
     ctx.save();
-    ctx.translate(LARGURA - 34, H / 2);
+    // No layout dividido fica só na metade de baixo, para não cruzar as duas cores.
+    ctx.translate(LARGURA - 34, dividido ? H * 0.74 : H / 2);
     ctx.rotate(Math.PI / 2);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = "700 24px Satoshi";
+    ctx.font = fonte(700, 24);
     ctx.fillStyle = tinta;
     ctx.globalAlpha = 0.45;
     ctx.fillText("Feito com CazaTech Studio", 0, 0);

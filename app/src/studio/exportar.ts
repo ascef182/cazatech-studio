@@ -1,18 +1,19 @@
 // Gera os arquivos no próprio navegador: nada é enviado a servidor.
 import { zipSync } from "fflate";
 import { carregarFontes, desenhar } from "./desenho";
-import { FORMATOS, type DadosDaMarca, type Formato, type Slide } from "./opcoes";
+import { FORMATOS, type DadosDaMarca, type Formato, type Imagens, type Slide } from "./opcoes";
 
-type Pedido = { slides: Slide[]; marca: DadosDaMarca; formato: Formato; nome: string };
+type Pedido = { slides: Slide[]; marca: DadosDaMarca; formato: Formato; nome: string; imagens: Imagens; apenas?: number };
 
 export const nomeDeArquivo = (nome: string) => nome.replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 60) || "carrossel";
 
-async function imagens({ slides, marca, formato }: Pedido, tipo: "image/png" | "image/jpeg") {
+async function renderizar({ slides, marca, formato, imagens, apenas }: Pedido, tipo: "image/png" | "image/jpeg") {
   await carregarFontes();
   const canvas = document.createElement("canvas");
   const saida: Uint8Array<ArrayBuffer>[] = [];
   for (const [indice, slide] of slides.entries()) {
-    desenhar(canvas, slide, { marca, formato, indice, total: slides.length });
+    if (apenas !== undefined && indice !== apenas) continue;
+    desenhar(canvas, slide, { marca, formato, indice, total: slides.length, imagens });
     const blob = await new Promise<Blob>((ok, erro) => canvas.toBlob((b) => (b ? ok(b) : erro(new Error("sem imagem"))), tipo, 0.92));
     saida.push(new Uint8Array(await blob.arrayBuffer()));
   }
@@ -29,9 +30,14 @@ function salvar(blob: Blob, nome: string) {
 }
 
 export async function baixarZip(pedido: Pedido) {
-  const arquivos = Object.fromEntries((await imagens(pedido, "image/png")).map((b, i) => [`${String(i + 1).padStart(2, "0")}.png`, b]));
+  const arquivos = Object.fromEntries((await renderizar(pedido, "image/png")).map((b, i) => [`${String(i + 1).padStart(2, "0")}.png`, b]));
   // PNG já é comprimido: level 0 só empacota.
   salvar(new Blob([zipSync(arquivos, { level: 0 })], { type: "application/zip" }), `${nomeDeArquivo(pedido.nome)}.zip`);
+}
+
+export async function baixarSlide(pedido: Pedido & { apenas: number }) {
+  const [png] = await renderizar(pedido, "image/png");
+  salvar(new Blob([png], { type: "image/png" }), `${nomeDeArquivo(pedido.nome)}-${pedido.apenas + 1}.png`);
 }
 
 // PDF mínimo: uma página por slide, cada uma com a imagem JPEG inteira.
@@ -82,6 +88,6 @@ export function montarPdf(jpegs: Uint8Array[], largura: number, altura: number) 
 }
 
 export async function baixarPdf(pedido: Pedido) {
-  const pdf = montarPdf(await imagens(pedido, "image/jpeg"), 1080, FORMATOS[pedido.formato].altura);
+  const pdf = montarPdf(await renderizar(pedido, "image/jpeg"), 1080, FORMATOS[pedido.formato].altura);
   salvar(new Blob([pdf], { type: "application/pdf" }), `${nomeDeArquivo(pedido.nome)}.pdf`);
 }

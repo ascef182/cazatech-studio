@@ -1,4 +1,5 @@
 import cors from "cors";
+import express from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { config, type ServerSetupFn } from "wasp/server";
 import { type MiddlewareConfigFn } from "wasp/server/middleware";
@@ -31,12 +32,20 @@ const porEmail = rateLimit({
 
 const geral = rateLimit({ ...comum, windowMs: 60 * 1000, limit: 300 });
 
+// Só o envio de imagem aceita corpo grande; o resto fica no limite padrão (100 KB).
+const ehEnvioDeImagem = (url: string) => url.split("?")[0] === "/operations/salvar-imagem";
+const jsonPadrao = express.json();
+const jsonDeImagem = express.json({ limit: "600kb" });
+const limiteDeEnvio = rateLimit({ ...comum, windowMs: QUINZE_MINUTOS, limit: 40, skip: (req) => !ehEnvioDeImagem(req.originalUrl) });
+
 export const configurarMiddleware: MiddlewareConfigFn = (middleware) => {
   // O Wasp libera qualquer origem em desenvolvimento; aqui vale só o endereço do app.
   middleware.set("cors", cors({ origin: new URL(config.frontendUrl).origin }));
   // O app só fala JSON: formulários de outros sites não são interpretados.
   middleware.delete("express.urlencoded");
+  middleware.set("express.json", (req, res, next) => (ehEnvioDeImagem(req.originalUrl) ? jsonDeImagem : jsonPadrao)(req, res, next));
   middleware.set("limiteGeral", geral);
+  middleware.set("limiteDeEnvio", limiteDeEnvio);
   middleware.set("limitePorIp", porIp);
   middleware.set("limitePorEmail", porEmail);
   return middleware;

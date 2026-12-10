@@ -13,6 +13,7 @@ model User {
   email     String?    @unique
   brands    Brand[]
   carousels Carousel[]
+  images    Image[]
 }
 
 model Brand {
@@ -27,6 +28,8 @@ model Brand {
   tone      String     @default("")
   color     String     @default("#F472B6")
   theme     String     @default("claro")
+  font      String     @default("moderna")
+  logoId    String?
   carousels Carousel[]
 
   @@unique([id, userId])
@@ -49,4 +52,16 @@ model Carousel {
   slides    Json
 
   @@index([userId, date])
+}
+
+model Image {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  kind      String
+  mime      String
+  data      Bytes
+
+  @@index([userId])
 }

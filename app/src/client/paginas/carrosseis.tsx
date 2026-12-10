@@ -3,12 +3,13 @@ import { useState } from "react";
 import { type Carousel } from "wasp/entities";
 import { apagarCarrossel, criarCarrossel, getMinhaMarca, listarCarrosseis, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
-import { type DadosDaMarca, type Formato, type Slide } from "../../studio/opcoes";
+import { type DadosDaMarca, type Formato, type Imagens, type Slide } from "../../studio/opcoes";
+import { useImagens } from "../imagens";
 import { Erro, MARCA_DE_EXEMPLO, Pagina, Tela, Vazio } from "../pecas";
 
 export const NOMES_DE_STATUS: Record<string, string> = { rascunho: "Rascunho", pronto: "Pronto", postado: "Postado" };
 
-export function CartaoCarrossel({ carrossel: c, marca, comAcoes }: { carrossel: Carousel; marca: DadosDaMarca; comAcoes?: boolean }) {
+export function CartaoCarrossel({ carrossel: c, marca, imagens, comAcoes }: { carrossel: Carousel; marca: DadosDaMarca; imagens: Imagens; comAcoes?: boolean }) {
   const [confirmar, setConfirmar] = useState(false);
   const [aviso, setAviso] = useState("");
   const slides = c.slides as unknown as Slide[];
@@ -36,7 +37,7 @@ export function CartaoCarrossel({ carrossel: c, marca, comAcoes }: { carrossel: 
   return (
     <article className="cartao !p-3">
       <Link to={routes.EditorRoute.to} params={{ id: c.id }} className="bg-superficie flex aspect-[4/5] items-center justify-center overflow-hidden rounded-xl p-3" aria-label={`Abrir ${c.title}`}>
-        <Tela slide={slides[0]} marca={marca} formato={c.format as Formato} indice={0} total={slides.length} className="shadow-suave max-h-full max-w-full rounded-md" />
+        <Tela slide={slides[0]} marca={marca} formato={c.format as Formato} indice={0} total={slides.length} imagens={imagens} className="shadow-suave max-h-full max-w-full rounded-md" />
       </Link>
       <h3 className="mt-3 truncate text-sm">{c.title}</h3>
       <div className="mt-1.5 flex items-center justify-between gap-2">
@@ -69,6 +70,7 @@ export function CarrosseisPage() {
   const marca = useQuery(getMinhaMarca);
   const lista = useQuery(listarCarrosseis);
   const [filtro, setFiltro] = useState("");
+  const { imagens } = useImagens();
   if (lista.error || marca.error) return <Erro />;
   if (lista.isLoading || marca.isLoading) return null;
   const visiveis = (lista.data ?? []).filter((c) => !filtro || c.status === filtro);
@@ -87,7 +89,7 @@ export function CarrosseisPage() {
     >
       {visiveis.length ? (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
-          {visiveis.map((c) => <CartaoCarrossel key={c.id} carrossel={c} marca={marca.data ?? MARCA_DE_EXEMPLO} comAcoes />)}
+          {visiveis.map((c) => <CartaoCarrossel key={c.id} carrossel={c} marca={marca.data ?? MARCA_DE_EXEMPLO} imagens={imagens} comAcoes />)}
         </div>
       ) : (
         <Vazio titulo={filtro ? "Nada nesta situação" : "Nenhum carrossel ainda"} texto={filtro ? "Troque o filtro para ver os outros." : "Comece por um modelo pronto."}>

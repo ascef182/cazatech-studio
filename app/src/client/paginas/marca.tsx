@@ -3,14 +3,17 @@ import { type Brand } from "wasp/entities";
 import { getMinhaMarca, salvarMarca, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
 import { slidesDoModelo } from "../../studio/modelos";
+import { FONTES } from "../../studio/opcoes";
+import { enviarImagem, useImagens } from "../imagens";
 import { Erro, Pagina, Tela } from "../pecas";
 
 const CORES = ["#DB2777", "#6C3CFF", "#0F766E", "#C2410C", "#1D4ED8"];
 const TONS = ["Acolhedor e direto", "Técnico e preciso", "Descontraído"];
-const EXEMPLO = slidesDoModelo([
+const EXEMPLO = slidesDoModelo({ slides: [
   ["Sua chamada", "Assim ficam os seus carrosséis", "Nome, cor e fundo entram sozinhos."],
   ["Fim", "Chame para a ação", "No último slide.", "Falar com a gente"],
-]);
+] });
+const NOMES_DE_FONTE = { moderna: "Moderna", elegante: "Elegante", amigavel: "Amigável" };
 
 export function MarcaPage() {
   const { data, isLoading, error } = useQuery(getMinhaMarca);
@@ -27,7 +30,10 @@ function Formulario({ marca }: { marca: Brand | null }) {
     tone: marca?.tone || TONS[0],
     color: marca?.color ?? CORES[0],
     theme: (marca?.theme ?? "claro") as "claro" | "escuro",
+    font: (marca?.font ?? "moderna") as keyof typeof FONTES,
+    logoId: marca?.logoId ?? null,
   });
+  const { imagens } = useImagens();
   const [aviso, setAviso] = useState("");
   const mudar = (parte: Partial<typeof dados>) => {
     setDados({ ...dados, ...parte });
@@ -45,6 +51,18 @@ function Formulario({ marca }: { marca: Brand | null }) {
   }
   const previa = { ...dados, name: dados.name || "Sua marca" };
 
+  async function trocarLogo(arquivo?: File) {
+    if (!arquivo) return;
+    setAviso("Enviando o logo…");
+    try {
+      const logoId = await enviarImagem(arquivo, "logo");
+      setDados((d) => ({ ...d, logoId }));
+      setAviso("Logo enviado. Falta salvar a marca.");
+    } catch (e) {
+      setAviso(e instanceof Error ? e.message : "Não foi possível enviar.");
+    }
+  }
+
   return (
     <Pagina titulo="Minha marca" resumo="Vale para todos os seus carrosséis.">
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -61,6 +79,23 @@ function Formulario({ marca }: { marca: Brand | null }) {
             <label className="block"><span className="rotulo">Fundo dos slides</span>
               <select className="campo" value={dados.theme} onChange={(e) => mudar({ theme: e.target.value as "claro" | "escuro" })}><option value="claro">Claro</option><option value="escuro">Escuro</option></select>
             </label>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block"><span className="rotulo">Fonte dos slides</span>
+              <select className="campo" value={dados.font} onChange={(e) => mudar({ font: e.target.value as keyof typeof FONTES })}>
+                {Object.entries(NOMES_DE_FONTE).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
+              </select>
+            </label>
+            <div>
+              <span className="rotulo">Logo (opcional)</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="btn btn-secundaria focus-within:outline-foco cursor-pointer focus-within:outline-2">
+                  {dados.logoId ? "Trocar logo" : "Enviar logo"}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { trocarLogo(e.target.files?.[0]); e.target.value = ""; }} />
+                </label>
+                {dados.logoId && <button type="button" className="btn btn-texto" onClick={() => mudar({ logoId: null })}>Tirar</button>}
+              </div>
+            </div>
           </div>
           <div role="group" aria-label="Cor de destaque">
             <span className="rotulo">Cor de destaque</span>
@@ -83,7 +118,7 @@ function Formulario({ marca }: { marca: Brand | null }) {
         <aside className="cartao" aria-label="Prévia da marca">
           <h2 className="mb-3 text-sm">Prévia</h2>
           <div className="grid grid-cols-2 gap-3">
-            {EXEMPLO.map((s, i) => <Tela key={i} slide={s} marca={previa} formato="retrato" indice={i} total={2} largura={400} className="border-borda w-full rounded-lg border" />)}
+            {EXEMPLO.map((s, i) => <Tela key={i} slide={s} marca={previa} formato="retrato" indice={i} total={2} imagens={imagens} largura={400} className="border-borda w-full rounded-lg border" />)}
           </div>
         </aside>
       </div>

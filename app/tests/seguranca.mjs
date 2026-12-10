@@ -72,7 +72,7 @@ await teste("cadastro, confirmação obrigatória e login", async () => {
 if (!a || !b) process.exit(1);
 
 await teste("toda operação exige login", async () => {
-  for (const nome of ["get-minha-marca", "salvar-marca", "listar-carrosseis", "obter-carrossel", "criar-carrossel", "atualizar-carrossel", "apagar-carrossel"]) {
+  for (const nome of ["get-minha-marca", "salvar-marca", "listar-carrosseis", "obter-carrossel", "criar-carrossel", "atualizar-carrossel", "apagar-carrossel", "listar-imagens", "salvar-imagem", "apagar-imagem"]) {
     assert.equal((await op(nome, {})).status, 401, nome);
     assert.equal((await op(nome, {}, "sessao-inventada")).status, 401, `${nome} com sessão falsa`);
   }
@@ -128,6 +128,32 @@ await teste("fundo e layout só aceitam valores da lista", async () => {
     const r = await op("criar-carrossel", { ...base, slides: [{ ...slide, ...extra }] }, a.sessao);
     assert.equal(r.status, 400, JSON.stringify(extra));
   }
+});
+
+const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const base64 = (texto) => Buffer.from(texto).toString("base64");
+let imagemA;
+
+await teste("envio de imagem: só PNG, JPEG ou WebP de verdade e dentro do tamanho", async () => {
+  const ok = await op("salvar-imagem", { kind: "logo", dataUrl: PNG }, a.sessao);
+  assert.equal(ok.status, 200, ok.texto);
+  imagemA = ok.dados.json.id;
+  const svg = `data:image/svg+xml;base64,${base64('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>')}`;
+  const disfarcado = `data:image/png;base64,${base64("<html><script>alert(1)</script></html>")}`;
+  const grande = `data:image/png;base64,${Buffer.concat([Buffer.from(PNG.split(",")[1], "base64"), Buffer.alloc(350_000)]).toString("base64")}`;
+  for (const dataUrl of [svg, disfarcado, "https://mal.test/x.png", grande]) {
+    assert.equal((await op("salvar-imagem", { kind: "fundo", dataUrl }, a.sessao)).status, 400, dataUrl.slice(0, 40));
+  }
+  assert.equal((await op("salvar-imagem", { kind: "fundo", dataUrl: PNG + "A".repeat(700_000) }, a.sessao)).status, 413);
+});
+
+await teste("imagem é privada: outro usuário não vê, não apaga e não usa como logo", async () => {
+  assert.deepEqual((await op("listar-imagens", null, b.sessao)).dados.json, []);
+  assert.equal((await op("apagar-imagem", { id: imagemA }, b.sessao)).status, 404);
+  assert.equal((await op("salvar-marca", { ...marca, logoId: imagemA }, b.sessao)).status, 404);
+  assert.equal((await op("salvar-marca", { ...marca, logoId: imagemA }, a.sessao)).status, 200);
+  assert.equal((await op("apagar-imagem", { id: imagemA }, a.sessao)).status, 200);
+  assert.equal((await op("get-minha-marca", null, a.sessao)).dados.json.logoId, null);
 });
 
 await teste("CORS libera somente o endereço do app", async () => {

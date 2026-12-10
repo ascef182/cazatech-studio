@@ -53,7 +53,7 @@ export function Casca({ usuario, children }: { usuario: AuthUser; children: Reac
           <p className="text-titulo flex-1 truncate text-sm font-bold">CazaTech Studio</p>
           <Link to={routes.PlanoRoute.to} className="etiqueta hidden sm:inline-flex">Teste grátis</Link>
           {!noEditor && (
-            <Link to={routes.CriarRoute.to} className="btn btn-primaria"><Plus size={16} aria-hidden="true" />Novo carrossel</Link>
+            <Link to={routes.CriarRoute.to} className="btn btn-primaria"><Plus size={16} aria-hidden="true" />Novo<span className="-ml-1 hidden sm:inline">carrossel</span></Link>
           )}
           <Link to={routes.ContaRoute.to} aria-label="Sua conta" className="bg-titulo flex size-9 flex-none items-center justify-center rounded-full text-sm font-bold text-white">
             {emailDe(usuario).charAt(0).toUpperCase()}

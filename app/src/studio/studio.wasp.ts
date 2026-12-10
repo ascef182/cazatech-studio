@@ -6,10 +6,11 @@ import { CarrosseisPage } from "../client/paginas/carrosseis" with { type: "ref"
 import { EditorPage } from "../client/paginas/editor" with { type: "ref" };
 import { MarcaPage } from "../client/paginas/marca" with { type: "ref" };
 import { CalendarioPage, PlanoPage, ContaPage } from "../client/paginas/conta" with { type: "ref" };
-import { getMinhaMarca, salvarMarca, listarCarrosseis, obterCarrossel, criarCarrossel, atualizarCarrossel, apagarCarrossel } from "./operations" with { type: "ref" };
+import { getMinhaMarca, salvarMarca, listarCarrosseis, obterCarrossel, criarCarrossel, atualizarCarrossel, apagarCarrossel, listarImagens, salvarImagem, apagarImagem } from "./operations" with { type: "ref" };
 
 const protegida = { authRequired: true };
-const marca = { entities: ["Brand"] };
+const marca = { entities: ["Brand", "Image"] };
+const imagem = { entities: ["Image"] };
 const carrossel = { entities: ["Carousel", "Brand"] };
 
 export const studioSpec: Spec = [
@@ -28,4 +29,7 @@ export const studioSpec: Spec = [
   action(criarCarrossel, carrossel),
   action(atualizarCarrossel, carrossel),
   action(apagarCarrossel, carrossel),
+  query(listarImagens, imagem),
+  action(salvarImagem, imagem),
+  action(apagarImagem, marca),
 ];

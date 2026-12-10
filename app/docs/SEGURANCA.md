@@ -7,7 +7,7 @@ Ninguém garante zero vulnerabilidade. Este arquivo registra o que está protegi
 2. `wasp start --client-port 3200 --server-port 3001 > /caminho/wasp.log 2>&1`
 3. `LOG_SERVIDOR=/caminho/wasp.log npm run test:seguranca`
 
-## Coberto por `tests/seguranca.mjs` (10/12/2026: 14 de 14 passaram)
+## Coberto por `tests/seguranca.mjs` (10/12/2026: 16 de 16 passaram)
 - Confirmação de e-mail obrigatória; todas as operações exigem sessão.
 - Um usuário não lê, muda, apaga nem usa a marca de outro (o teste foi validado plantando a falha de propósito).
 - `userId` e `id` enviados pelo navegador são recusados.
@@ -18,9 +18,15 @@ Ninguém garante zero vulnerabilidade. Este arquivo registra o que está protegi
 
 - Fundo e posição do texto só aceitam nomes de uma lista (nada de endereço de imagem ou CSS vindo do navegador).
 
+- Envio de imagem: só PNG, JPEG ou WebP, conferidos pelos primeiros bytes; SVG, HTML disfarçado e arquivos grandes são recusados.
+- Imagem é privada: outro usuário não lista, não apaga e não usa como logo. Não existe endereço público de imagem.
+- Só a rota de envio aceita corpo maior (600 KB), com limite de 40 envios a cada 15 minutos por IP e 12 imagens guardadas por conta.
+
 ## Conferido no navegador
 - Texto malicioso aparece como texto. Os slides são desenhados em `canvas`, sem HTML; PNG, ZIP e PDF são gerados no próprio navegador.
 - Com os cabeçalhos de produção (`scripts/cabecalhos.mjs`), script injetado e envio de dados para outro domínio são bloqueados.
+
+- Site de produção com os cabeçalhos ligados: fontes, envio de logo e download funcionam sem nenhum bloqueio no console.
 
 ## Regras para código novo
 - Toda operação começa com `exigirUsuario` e filtra por `userId` (`src/studio/dono.ts`).
@@ -29,6 +35,7 @@ Ninguém garante zero vulnerabilidade. Este arquivo registra o que está protegi
 - Nenhum segredo em variável `REACT_APP_`.
 
 ## Em aberto
+- **Imagens no banco de dados:** serve para validar; com muitos clientes, mover para armazenamento de arquivos.
 - **OAuth Google:** desligado até existir a credencial. Falta testar retorno adulterado e o caso de a pessoa já ter conta por e-mail com o mesmo endereço (hoje o e-mail é único e o segundo cadastro deve falhar).
 - **Sessão em `localStorage`** (padrão do Wasp): a defesa é não ter XSS, mais o CSP. `style-src` ainda permite estilo embutido.
 - **Limite de tentativas na memória:** com mais de uma instância, cada uma conta separado. Antes de publicar: fixar uma instância ou guardar os contadores no banco, e conferir o IP real atrás do proxy (`trust proxy`).

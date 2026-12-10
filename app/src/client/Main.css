@@ -1,4 +1,10 @@
 @import "tailwindcss";
+@import "@fontsource/fraunces/latin-300.css";
+@import "@fontsource/fraunces/latin-500.css";
+@import "@fontsource/fraunces/latin-700.css";
+@import "@fontsource/nunito/latin-300.css";
+@import "@fontsource/nunito/latin-500.css";
+@import "@fontsource/nunito/latin-700.css";
 
 @font-face { font-family: "Satoshi"; font-weight: 300; font-display: swap; src: url("/fonts/Satoshi-Light.woff2") format("woff2"); }
 @font-face { font-family: "Satoshi"; font-weight: 400; font-display: swap; src: url("/fonts/Satoshi-Regular.woff2") format("woff2"); }

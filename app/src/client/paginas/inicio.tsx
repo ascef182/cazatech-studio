@@ -2,11 +2,13 @@ import { Check } from "lucide-react";
 import { getMinhaMarca, listarCarrosseis, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
 import { Erro, MARCA_DE_EXEMPLO, Pagina, Vazio } from "../pecas";
+import { useImagens } from "../imagens";
 import { CartaoCarrossel } from "./carrosseis";
 
 export function InicioPage() {
   const marca = useQuery(getMinhaMarca);
   const lista = useQuery(listarCarrosseis);
+  const { imagens } = useImagens();
   if (marca.error || lista.error) return <Erro />;
   if (marca.isLoading || lista.isLoading) return null;
   const carrosseis = lista.data ?? [];
@@ -32,7 +34,7 @@ export function InicioPage() {
           <h2 id="recentes" className="mb-3 text-base">Editados por último</h2>
           {carrosseis.length ? (
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-              {carrosseis.slice(0, 6).map((c) => <CartaoCarrossel key={c.id} carrossel={c} marca={marca.data ?? MARCA_DE_EXEMPLO} />)}
+              {carrosseis.slice(0, 6).map((c) => <CartaoCarrossel key={c.id} carrossel={c} marca={marca.data ?? MARCA_DE_EXEMPLO} imagens={imagens} />)}
             </div>
           ) : (
             <Vazio titulo="Nenhum carrossel ainda" texto="Escolha um modelo do seu ramo e troque os textos.">

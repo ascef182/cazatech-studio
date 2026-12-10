@@ -6,6 +6,8 @@
     ".wasp/out/sdk/wasp"
   ],
   "dependencies": {
+    "@fontsource/fraunces": "^5.3.0",
+    "@fontsource/nunito": "^5.3.0",
     "cors": "^2.8.5",
     "express-rate-limit": "^8.7.5",
     "fflate": "^0.8.3",

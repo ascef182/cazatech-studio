@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { carregarFontes, desenhar, type Opcoes } from "../studio/desenho";
 import { type Slide } from "../studio/opcoes";
 
-export const MARCA_DE_EXEMPLO = { name: "Sua marca", handle: "@suamarca", color: "#DB2777", theme: "claro" };
+export const MARCA_DE_EXEMPLO = { name: "Sua marca", handle: "@suamarca", color: "#DB2777", theme: "claro", font: "moderna", logoId: null };
 
 export function Tela({ slide, largura = 360, className = "", ...opcoes }: { slide: Slide; largura?: number; className?: string } & Opcoes) {
   const ref = useRef<HTMLCanvasElement>(null);
