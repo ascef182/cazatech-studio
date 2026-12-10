@@ -17,6 +17,19 @@
 @import "@fontsource/nunito/latin-300.css";
 @import "@fontsource/nunito/latin-500.css";
 @import "@fontsource/nunito/latin-700.css";
+@import "@fontsource/archivo-black/latin-400.css";
+@import "@fontsource/permanent-marker/latin-400.css";
+@import "@fontsource/cormorant-garamond/latin-300.css";
+@import "@fontsource/cormorant-garamond/latin-500.css";
+@import "@fontsource/cormorant-garamond/latin-700.css";
+@import "@fontsource/cormorant-garamond/latin-300-italic.css";
+@import "@fontsource/cormorant-garamond/latin-500-italic.css";
+@import "@fontsource/cormorant-garamond/latin-700-italic.css";
+@import "@fontsource/playfair-display/latin-500-italic.css";
+@import "@fontsource/playfair-display/latin-700-italic.css";
+@import "@fontsource/fraunces/latin-300-italic.css";
+@import "@fontsource/fraunces/latin-500-italic.css";
+@import "@fontsource/fraunces/latin-700-italic.css";
 
 /* Fundo neutro e cartões brancos; o rosa aparece só em ação e item ativo. */
 @theme static {
