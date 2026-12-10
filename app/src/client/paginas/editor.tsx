@@ -5,7 +5,7 @@ import { type Carousel } from "wasp/entities";
 import { atualizarCarrossel, getMinhaMarca, obterCarrossel, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
 import { baixarPdf, baixarSlide, baixarZip } from "../../studio/exportar";
-import { FORMATOS, type Camada, type DadosDaMarca, type Formato, type Slide } from "../../studio/opcoes";
+import { FORMATOS, VERSAO_ABERTA, type Camada, type DadosDaMarca, type Formato, type Slide } from "../../studio/opcoes";
 import { useImagens } from "../imagens";
 import { Palco } from "../palco";
 import { AbaCamadas, AbaEstilo, AbaTexto } from "../painel";
@@ -237,7 +237,7 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
                     <button type="button" className="btn btn-secundaria w-full" disabled={baixando} onClick={() => baixar(() => baixarSlide({ ...pedido, apenas: ativo }))}>
                       <Download size={16} aria-hidden="true" />Baixar só este slide
                     </button>
-                    <p className="text-xs">No teste grátis as imagens saem com a marca d'água CazaTech.</p>
+                    {!VERSAO_ABERTA && <p className="text-xs">No teste grátis as imagens saem com a marca d'água CazaTech.</p>}
                   </>
                 ),
               },

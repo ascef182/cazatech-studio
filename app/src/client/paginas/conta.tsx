@@ -1,6 +1,7 @@
 import { type AuthUser } from "wasp/auth";
 import { logout } from "wasp/client/auth";
 import { Link, routes } from "wasp/client/router";
+import { VERSAO_ABERTA } from "../../studio/opcoes";
 import { emailDe } from "../Casca";
 import { Pagina, Vazio } from "../pecas";
 
@@ -11,10 +12,12 @@ export function ContaPage({ user }: { user: AuthUser }) {
         <div className="flex flex-wrap items-center justify-between gap-3 py-4">
           <div><p className="rotulo !mb-0">E-mail</p><p className="text-sm">{emailDe(user)}</p></div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-          <div><p className="rotulo !mb-0">Plano</p><p className="text-sm">Teste grátis, com marca d'água.</p></div>
-          <Link to={routes.PlanoRoute.to} className="btn btn-secundaria">Ver plano</Link>
-        </div>
+        {!VERSAO_ABERTA && (
+          <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div><p className="rotulo !mb-0">Plano</p><p className="text-sm">Teste grátis, com marca d'água.</p></div>
+            <Link to={routes.PlanoRoute.to} className="btn btn-secundaria">Ver plano</Link>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3 py-4">
           <div><p className="rotulo !mb-0">Sessão</p><p className="text-sm">Encerra o acesso neste navegador.</p></div>
           <button type="button" className="btn btn-secundaria" onClick={() => logout()}>Sair</button>

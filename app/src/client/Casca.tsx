@@ -4,6 +4,8 @@ import { NavLink, useLocation } from "react-router";
 import { type AuthUser } from "wasp/auth";
 import { Link, routes } from "wasp/client/router";
 
+import { VERSAO_ABERTA } from "../studio/opcoes";
+
 const MENU = [
   { nome: "Início", rota: routes.InicioRoute.to, Icone: House, celular: true },
   { nome: "Modelos", rota: routes.CriarRoute.to, Icone: LayoutTemplate, celular: true },
@@ -12,7 +14,7 @@ const MENU = [
   { nome: "Minha marca", rota: routes.MarcaRoute.to, Icone: Palette, celular: true },
 ];
 const RODAPE = [
-  { nome: "Plano", rota: routes.PlanoRoute.to, Icone: Star, celular: false },
+  ...(VERSAO_ABERTA ? [] : [{ nome: "Plano", rota: routes.PlanoRoute.to, Icone: Star, celular: false }]),
   { nome: "Conta", rota: routes.ContaRoute.to, Icone: UserRound, celular: false },
 ];
 
@@ -50,7 +52,7 @@ export function Casca({ usuario, children }: { usuario: AuthUser; children: Reac
         <header className="cartao flex flex-none items-center gap-3 !px-4 !py-2.5">
           <img src="/marca-cazatech.png" alt="" width={26} className="md:hidden" />
           <p className="text-titulo flex-1 truncate text-sm font-bold">CazaTech Studio</p>
-          <Link to={routes.PlanoRoute.to} className="etiqueta hidden sm:inline-flex">Teste grátis</Link>
+          {!VERSAO_ABERTA && <Link to={routes.PlanoRoute.to} className="etiqueta hidden sm:inline-flex">Teste grátis</Link>}
           {!noEditor && (
             <Link to={routes.CriarRoute.to} className="btn btn-primaria"><Plus size={16} aria-hidden="true" />Novo<span className="-ml-1 hidden sm:inline">carrossel</span></Link>
           )}

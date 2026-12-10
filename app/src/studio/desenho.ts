@@ -1,5 +1,5 @@
 // Desenha um slide em canvas: a prévia e o arquivo baixado saem do mesmo código.
-import { FONTES, FORMATOS, type Camada, type CamadaDeTexto, type DadosDaMarca, type Formato, type Imagens, type Slide } from "./opcoes";
+import { FONTES, FORMATOS, VERSAO_ABERTA, type Camada, type CamadaDeTexto, type DadosDaMarca, type Formato, type Imagens, type Slide } from "./opcoes";
 
 export type Opcoes = { formato: Formato; marca: DadosDaMarca; indice: number; total: number; imagens?: Imagens; marcaDagua?: boolean };
 
@@ -123,7 +123,7 @@ type Item = { familia?: string; texto: string; peso: number; corpo: number; linh
 type Area = { topo: number; base: number; ancora: "topo" | "meio" | "base"; centro: boolean };
 
 export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes, largura = LARGURA) {
-  const { formato, marca, indice, total, imagens, marcaDagua = true } = opcoes;
+  const { formato, marca, indice, total, imagens, marcaDagua = !VERSAO_ABERTA } = opcoes;
   const f = FORMATOS[formato];
   const H = f.altura;
   canvas.width = largura;
