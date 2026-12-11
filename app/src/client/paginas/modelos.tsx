@@ -17,7 +17,7 @@ export function CriarPage() {
   const { pathname, state } = useLocation();
   const criando = pathname === routes.CriarRoute.to;
   // O Início manda o assunto digitado ou o grupo do modelo em destaque.
-  const chegada = state as { assunto?: string; grupo?: string } | null;
+  const chegada = state as { assunto?: string; grupo?: string; visual?: string } | null;
   const assunto = criando ? (chegada?.assunto ?? "") : "";
   const [grupo, setGrupo] = useState(chegada?.grupo ?? "criadores");
   const [paletas, setPaletas] = useState<Record<string, number>>({});
@@ -30,6 +30,12 @@ export function CriarPage() {
   if (error) return <Erro />;
   if (isLoading) return <Esqueleto />;
   const modelos = ESTILOS.some((e) => e.grupo === grupo) ? ESTILOS.filter((e) => e.grupo === grupo) : grupo === "tipos" ? TIPOS : NICHOS.find((n) => n.id === grupo)!.modelos;
+
+  const grupos = (
+    <div className="segmentado max-w-full overflow-x-auto" role="group" aria-label="Grupo de modelos">
+          {[{ id: "criadores", nome: "Criadores" }, { id: "nichos", nome: "Clínica e imóveis" }, { id: "estilo", nome: "Estilos" }, { id: "impacto", nome: "Alto impacto" }, { id: "tipos", nome: "Por tipo" }, ...NICHOS].map((n) => <button key={n.id} type="button" aria-pressed={n.id === grupo} onClick={() => setGrupo(n.id)}>{n.nome}</button>)}
+        </div>
+  );
 
   async function usar(modelo: Modelo) {
     if (!ativa) return navegar(routes.MarcasRoute.to);
@@ -51,15 +57,12 @@ export function CriarPage() {
       titulo={criando ? "Criar carrossel" : "Modelos"}
       resumo={ativa ? `Já com o nome e a cor da marca ${ativa.name}.` : "Antes de usar um modelo, vamos pedir o nome e a cor da sua marca."}
       acoes={<SeletorDeMarca />}
-      filtros={
-        <div className="segmentado max-w-full overflow-x-auto" role="group" aria-label="Grupo de modelos">
-          {[{ id: "criadores", nome: "Criadores" }, { id: "nichos", nome: "Clínica e imóveis" }, { id: "estilo", nome: "Estilos" }, { id: "impacto", nome: "Alto impacto" }, { id: "tipos", nome: "Por tipo" }, ...NICHOS].map((n) => <button key={n.id} type="button" aria-pressed={n.id === grupo} onClick={() => setGrupo(n.id)}>{n.nome}</button>)}
-        </div>
-      }
+      filtros={criando ? undefined : grupos}
     >
       {aviso && <p className="text-erro text-sm" role="alert">{aviso}</p>}
+      {criando && <CriarComIa brandId={ativa?.id} temaInicial={assunto} visualInicial={chegada?.visual} />}
       {assunto && <p className="text-titulo text-sm" role="status">Ao usar um modelo, a capa recebe o título “{assunto.slice(0, 140)}”.</p>}
-      {criando && <CriarComIa brandId={ativa?.id} temaInicial={assunto} />}
+      {criando && grupos}
       <div className="grid gap-4 xl:grid-cols-2">
         {modelos.map((m) => {
           const slides = slidesDe(m);

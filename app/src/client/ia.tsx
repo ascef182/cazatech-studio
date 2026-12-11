@@ -1,5 +1,6 @@
 // A parte da IA no navegador. Opcional: sem chave guardada, o app funciona igual.
-import { Sparkles } from "lucide-react";
+import { PromptComposer } from "../components/ui/prompt-composer";
+import { Image, LayoutTemplate, Sparkles } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { api, handleApiError } from "wasp/client/api";
@@ -13,7 +14,6 @@ import { PROMPTS } from "../studio/ia/prompts";
 import { type Camada, type Formato, type Slide } from "../studio/opcoes";
 import { enviarImagem } from "./imagens";
 import { removerFundo } from "./recorte";
-import { Chave } from "./ui";
 
 export const motivo = (x: unknown) =>
   x instanceof Error && x.name === "TimeoutError" ? "A IA demorou demais para responder. Tente de novo." : x instanceof Error ? x.message : "Algo deu errado. Tente de novo.";
@@ -97,11 +97,11 @@ export async function ilustrar(slide: Slide, pedir: (recorte: boolean) => Promis
   return { ...slide, camadas: camadas.map((c) => (c === alvo ? foto : c)) };
 }
 
-export function CriarComIa({ brandId, temaInicial = "" }: { brandId?: string; temaInicial?: string }) {
+export function CriarComIa({ brandId, temaInicial = "", visualInicial }: { brandId?: string; temaInicial?: string; visualInicial?: string }) {
   const chave = useQuery(getIa);
   const navegar = useNavigate();
   const [tema, setTema] = useState(temaInicial);
-  const [nomeDoEstilo, setNomeDoEstilo] = useState(ESTILOS[0].nome);
+  const [nomeDoEstilo, setNomeDoEstilo] = useState(visualInicial ?? ESTILOS[0].nome);
   const [comFotos, setComFotos] = useState(true);
   const [andamento, setAndamento] = useState("");
   const [aviso, setAviso] = useState("");
@@ -130,10 +130,10 @@ export function CriarComIa({ brandId, temaInicial = "" }: { brandId?: string; te
     );
   }
 
-  async function criar(evento: FormEvent) {
-    evento.preventDefault();
+  async function criar() {
     if (!brandId) return navegar(routes.MarcasRoute.to);
     setAviso("");
+    if (tema.trim().length < 3) return setAviso("Escreva um pouco mais sobre o assunto.");
     const falta = /\[[^\]]*\]/.exec(tema);
     if (falta) {
       campo.current?.focus();
@@ -155,37 +155,38 @@ export function CriarComIa({ brandId, temaInicial = "" }: { brandId?: string; te
   }
 
   return (
-    <form onSubmit={criar} className="cartao space-y-3" aria-label="Criar com IA">
-      <h2 className="flex items-center gap-2 text-base"><Sparkles size={16} aria-hidden="true" />Criar com IA</h2>
-      <fieldset className="space-y-2">
-        <legend className="rotulo">Comece por um modelo de pedido</legend>
-        <div className="segmentado max-w-full overflow-x-auto" role="group" aria-label="Nicho do pedido">
-          {PROMPTS.map((n) => <button key={n.nicho} type="button" aria-pressed={n.nicho === nicho} onClick={() => setNicho(n.nicho)}>{n.nicho}</button>)}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {PROMPTS.find((n) => n.nicho === nicho)!.prompts.map((m) => <button key={m.nome} type="button" className="btn btn-secundaria" onClick={() => usarPrompt(m)}>{m.nome}</button>)}
-        </div>
-      </fieldset>
-      <label className="block">
-        <span className="rotulo">Sobre o que é o carrossel?</span>
-        <textarea ref={campo} className="campo" name="tema" rows={4} minLength={3} maxLength={600} required value={tema} onChange={(e) => setTema(e.target.value)} placeholder="Ex.: 5 erros de quem está começando a gravar vídeos" />
-      </label>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="block min-w-48">
-          <span className="rotulo">Visual</span>
-          <select className="campo" value={nomeDoEstilo} onChange={(e) => setNomeDoEstilo(e.target.value)}>
-            {ESTILOS.map((e) => <option key={e.nome}>{e.nome}</option>)}
-          </select>
-        </label>
-        <div className="min-w-60"><Chave rotulo="Criar uma imagem por slide" ligada={comFotos} aoMudar={setComFotos} /></div>
-        <button className="btn btn-primaria ml-auto" disabled={!!andamento}>{andamento || "Criar carrossel"}</button>
+    <section data-tema="escuro" className="palco-ia text-texto space-y-4 rounded-3xl px-4 py-6 md:px-8 md:py-8" aria-labelledby="com-ia">
+      <div className="mx-auto max-w-2xl space-y-4">
+        <h2 id="com-ia" className="flex items-center justify-center gap-2 text-lg"><Sparkles size={18} aria-hidden="true" />Criar com IA</h2>
+        <PromptComposer
+          ref={campo}
+          valor={tema}
+          aoMudar={setTema}
+          aoEnviar={criar}
+          exemplos={["5 erros de quem está começando a gravar vídeos...", "O que saber antes de fazer uma limpeza de pele..."]}
+          rotulo="Sobre o que é o carrossel?"
+          rotuloDoEnvio="Criar carrossel com IA"
+          maximo={600}
+          andamento={andamento || undefined}
+          chave={{ rotulo: "Uma imagem por slide", Icone: Image, ligada: comFotos, aoMudar: setComFotos }}
+          menu={{ rotulo: "Visual", Icone: LayoutTemplate, opcoes: ESTILOS.map((e) => ({ valor: e.nome, nome: e.nome })), valor: nomeDoEstilo, aoMudar: setNomeDoEstilo }}
+        />
+        {aviso && <p className="text-erro text-center text-sm" role="alert">{aviso}</p>}
+        <p className="text-titulo text-center text-sm">{comFotos ? "A IA cria uma imagem para cada slide, e cada imagem pode ser cobrada." : "Entram as imagens de exemplo do visual, sem custo de imagem."}</p>
+        <fieldset className="min-w-0 space-y-2 text-center">
+          <legend className="mx-auto mb-2 text-sm">Ou comece por um modelo de pedido</legend>
+          <div className="segmentado max-w-full overflow-x-auto" role="group" aria-label="Nicho do pedido">
+            {PROMPTS.map((n) => <button key={n.nicho} type="button" aria-pressed={n.nicho === nicho} onClick={() => setNicho(n.nicho)}>{n.nicho}</button>)}
+          </div>
+          <div className="flex flex-wrap justify-center gap-2">
+            {PROMPTS.find((n) => n.nicho === nicho)!.prompts.map((m) => <button key={m.nome} type="button" className="vidro-botao" onClick={() => usarPrompt(m)}>{m.nome}</button>)}
+          </div>
+        </fieldset>
+        <p className="text-center text-xs">
+          Usa a sua chave do {SOBRE_O_PROVEDOR[chave.data.provedor].nome}: o tema, o nome, o ramo e o tom da marca são enviados a ele, e o uso pode ser cobrado. Revise tudo antes de publicar.
+        </p>
       </div>
-      <p className="text-titulo text-sm">{comFotos ? "A IA cria uma imagem para cada slide, e cada imagem pode ser cobrada." : "Entram as imagens de exemplo do visual, sem custo de imagem."}</p>
-      <p className="text-xs">
-        Usa a sua chave do {SOBRE_O_PROVEDOR[chave.data.provedor].nome}: o tema, o nome, o ramo e o tom da marca são enviados a ele, e o uso pode ser cobrado. Revise tudo antes de publicar.
-      </p>
-      {aviso && <p className="text-erro text-sm" role="alert">{aviso}</p>}
-    </form>
+    </section>
   );
 }
 
