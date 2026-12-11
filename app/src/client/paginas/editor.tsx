@@ -1,6 +1,7 @@
-import { ArrowLeft, ArrowRight, Copy, Download, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useParams } from "react-router";
+import { ArrowLeft, ArrowRight, ChevronDown, Copy, Download, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
+import { ContextMenu } from "radix-ui";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaDoReact } from "react";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { type Carousel } from "wasp/entities";
 import { atualizarCarrossel, listarImagens, obterCarrossel, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
@@ -18,7 +19,7 @@ import { removerFundo } from "../recorte";
 import { Palco } from "../palco";
 import { AbaCamadas, AbaEstilo, AbaTexto } from "../painel";
 import { Esqueleto, Tela, Vazio } from "../pecas";
-import { Abas } from "../ui";
+import { Abas, Menu } from "../ui";
 import { NOMES_DE_STATUS } from "./carrosseis";
 
 const MAXIMO_DE_SLIDES = 12;
@@ -28,6 +29,11 @@ export function EditorPage() {
   // Sempre a versão do servidor: abrir com cópia antiga em memória gravaria por cima.
   const carrossel = useQuery(obterCarrossel, { id }, { refetchOnMount: "always" });
   const marcas = useMarcas();
+  // O editor é escuro; o resto do app, claro.
+  useEffect(() => {
+    document.documentElement.dataset.tema = "escuro";
+    return () => void delete document.documentElement.dataset.tema;
+  }, []);
   if (!carrossel.isFetchedAfterMount || marcas.isLoading) return <Esqueleto />;
   if (!carrossel.data) {
     return (
@@ -96,6 +102,9 @@ function Editor({ inicial }: { inicial: Carousel }) {
   const { marcas, marcaDe } = useMarcas();
   const [brandId, setBrandId] = useState(inicial.brandId);
   const marca: DadosDaMarca = marcaDe(brandId);
+  const navegar = useNavigate();
+  // Volta para a tela de onde a pessoa veio; aberto direto, vai para a lista.
+  const voltar = () => (window.history.state?.idx > 0 ? navegar(-1) : navegar(routes.CarrosseisRoute.to));
   const chegada = useLocation().state as { gerar?: boolean } | null;
   // A versão mais recente do carrossel, com o andamento da geração.
   const atualizado = useQuery(obterCarrossel, { id: inicial.id });
@@ -112,6 +121,7 @@ function Editor({ inicial }: { inicial: Carousel }) {
   const [preparando, setPreparando] = useState("");
   const [copiada, setCopiada] = useState(false);
   const [trocandoEstilo, setTrocandoEstilo] = useState(false);
+  const [camadasNoCelular, setCamadasNoCelular] = useState(false);
   const [aba, setAba] = useState("texto");
   const ativo = Math.min(ativoPedido, slides.length - 1);
   const slide = slides[ativo];
@@ -247,48 +257,94 @@ function Editor({ inicial }: { inicial: Carousel }) {
   const opcoes = { marca, formato, imagens, total: slides.length };
   const fotos = recentes.flatMap((i) => (imagens.has(i.id) ? [{ id: i.id, kind: i.kind, dataUrl: imagens.get(i.id)!.src }] : []));
 
+  const cheioDeSlides = slides.length >= MAXIMO_DE_SLIDES;
+  const downloads = [
+    { nome: formato === "linkedin" ? "PDF para o LinkedIn" : "Todas as imagens (ZIP)", Icone: Download, aoEscolher: () => void baixar(() => (formato === "linkedin" ? baixarPdf : baixarZip)(pedido)) },
+    { nome: "Só este slide", Icone: Download, aoEscolher: () => void baixar(() => baixarSlide({ ...pedido, apenas: ativo })) },
+  ];
+  // Botão direito na miniatura: as mesmas ações do painel.
+  const acoesDoSlide = [
+    { nome: "Mover para antes", desligado: ativo === 0, fazer: () => mover(-1) },
+    { nome: "Mover para depois", desligado: ativo === slides.length - 1, fazer: () => mover(1) },
+    { nome: "Duplicar slide", desligado: cheioDeSlides, fazer: duplicar },
+    { nome: "Remover slide", desligado: slides.length === 1, fazer: remover },
+  ];
+
+  // Na tira de miniaturas as setas trocam de slide; o Tab passa por ela uma vez só.
+  function tecladoNaTira(e: TeclaDoReact<HTMLDivElement>) {
+    const passo = ({ ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 } as Record<string, number>)[e.key];
+    if (!passo || !(e.target as HTMLElement).dataset.miniatura) return;
+    e.preventDefault();
+    const novo = Math.max(0, Math.min(slides.length - 1, ativo + passo));
+    ir(novo);
+    e.currentTarget.querySelector<HTMLElement>(`[data-miniatura="${novo + 1}"]`)?.focus();
+  }
+  const outrosComAviso = comProblema.filter((n) => n !== ativo + 1);
+
   return (
-    <div className="flex flex-col gap-4 lg:h-full">
-      <div className="flex flex-wrap items-center gap-2">
-        <Link to={routes.CarrosseisRoute.to} className="btn btn-secundaria btn-icone" aria-label="Voltar aos carrosséis"><ArrowLeft size={16} aria-hidden="true" /></Link>
-        <input className="text-titulo hover:bg-superficie min-w-40 flex-1 rounded-xl bg-transparent px-2 py-1 text-lg font-bold" aria-label="Nome do carrossel" maxLength={80} value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+    <div className="flex min-h-full flex-col gap-3 p-3 lg:h-full">
+      <h1 className="sr-only">Editor de carrossel</h1>
+      <header className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-secundaria btn-icone" aria-label="Voltar" onClick={voltar}><ArrowLeft size={16} aria-hidden="true" /></button>
+        <input className="text-titulo hover:bg-superficie min-w-40 flex-1 rounded-lg bg-transparent px-2 py-1 text-base font-semibold" aria-label="Nome do carrossel" maxLength={80} value={titulo} onChange={(e) => setTitulo(e.target.value)} />
         <p className="text-xs" role="status" data-salvamento>{estado}</p>
         <button type="button" className="btn btn-secundaria btn-icone" aria-label="Desfazer" disabled={!temAntes} onClick={desfazer}><Undo2 size={16} aria-hidden="true" /></button>
         <button type="button" className="btn btn-secundaria btn-icone" aria-label="Refazer" disabled={!temDepois} onClick={refazer}><Redo2 size={16} aria-hidden="true" /></button>
-        <div className="segmentado" role="group" aria-label="Formato">
-          {(Object.keys(FORMATOS) as Formato[]).map((f) => <button key={f} type="button" aria-pressed={f === formato} onClick={() => mudarFormato(f)}>{FORMATOS[f].nome}</button>)}
-        </div>
-        <button type="button" className="btn btn-primaria" disabled={baixando} onClick={() => baixar(() => (formato === "linkedin" ? baixarPdf : baixarZip)(pedido))}>
-          <Download size={16} aria-hidden="true" />
-          {baixando ? "Gerando…" : formato === "linkedin" ? "Baixar PDF" : "Baixar imagens"}
-        </button>
-      </div>
+        <select className="campo !w-auto" aria-label="Formato" value={formato} onChange={(e) => mudarFormato(e.target.value as Formato)}>
+          {(Object.keys(FORMATOS) as Formato[]).map((f) => <option key={f} value={f}>{FORMATOS[f].nome}</option>)}
+        </select>
+        <select className="campo !w-auto" aria-label="Situação" value={status} onChange={(e) => setStatus(e.target.value)}>
+          {Object.entries(NOMES_DE_STATUS).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
+        </select>
+        <Menu itens={downloads}>
+          <button type="button" className="btn btn-primaria" disabled={baixando}>
+            <Download size={16} aria-hidden="true" />
+            {baixando ? "Gerando…" : "Baixar"}
+            <ChevronDown size={14} aria-hidden="true" />
+          </button>
+        </Menu>
+      </header>
       <AndamentoDaGeracao carrossel={atualizado.data ?? inicial} marca={marca} slides={() => agora.current} aplicar={mudarSlides} recarregar={atualizado.refetch} comecarJa={!!chegada?.gerar && (inicial.geracao as { estado?: string } | null)?.estado === "roteiro"} />
       {erro && <p className="text-erro text-sm" role="alert">{erro}</p>}
       {preparando && <p className="text-titulo text-sm font-medium" role="status" data-preparando>{preparando}</p>}
 
-      {!!comProblema.length && (
-        <p className="text-xs" role="status">
-          Confira antes de baixar: {comProblema.length === 1 ? "o slide" : "os slides"} {comProblema.join(", ")} {comProblema.length === 1 ? "tem" : "têm"} aviso de leitura.
-        </p>
-      )}
-
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <section className="cartao flex min-h-0 min-w-0 flex-col gap-3 !p-3" aria-label="Pré-visualização">
-          <div className="bg-superficie h-[56vh] min-h-0 rounded-xl p-4 lg:h-auto lg:flex-1">
+      <div className="editor-grade">
+        <section className="bg-superficie flex min-h-0 min-w-0 flex-col gap-2 rounded-xl p-3 lg:[grid-area:palco]" aria-label="Pré-visualização">
+          <div className="h-[56vh] min-h-0 max-md:h-[44vh] lg:h-auto lg:flex-1">
             <Palco slide={slide} {...opcoes} indice={ativo} selecionada={selecionada} aoSelecionar={setSelecionada} aoMudar={mudarCamada} aoMudarSlide={mudar} aoReceberFoto={receberFoto} aoEditarTexto={editarTexto} />
           </div>
-          <div className="flex flex-none items-center gap-2 overflow-x-auto p-1">
-            {slides.map((s, i) => (
-              <button key={i} type="button" aria-label={`Slide ${i + 1}`} aria-current={i === ativo} onClick={() => ir(i)} className={`flex-none rounded-md border-2 p-0.5 ${i === ativo ? "border-controle" : "border-transparent"}`}>
-                <Tela slide={s} marca={marca} formato={formato} imagens={imagens} total={slides.length} indice={i} largura={200} className="border-borda h-20 w-auto rounded border" />
-              </button>
-            ))}
-            <button type="button" className="btn btn-secundaria btn-icone flex-none" aria-label="Adicionar slide" disabled={slides.length >= MAXIMO_DE_SLIDES} onClick={adicionar}><Plus size={16} aria-hidden="true" /></button>
-          </div>
+          {!!problemas[ativo]?.length && (
+            <div className="bg-cartao border-borda mx-auto flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border px-3 py-2" role="alert" aria-label="Avisos de leitura">
+              <ul className="text-alerta text-xs">{problemas[ativo].map((p) => <li key={p.tipo}>{AVISOS[p.tipo]}</li>)}</ul>
+              <button type="button" className="btn btn-secundaria !min-h-8" title="Move imagens e objetos; o texto não é alterado. Dá para desfazer." onClick={organizar}>Organizar este slide</button>
+            </div>
+          )}
+          {!!outrosComAviso.length && (
+            <p className="text-alerta text-center text-xs" role="status">
+              Confira antes de baixar: {outrosComAviso.length === 1 ? "o slide" : "os slides"} {outrosComAviso.join(", ")} {outrosComAviso.length === 1 ? "tem" : "têm"} aviso de leitura.
+            </p>
+          )}
         </section>
 
-        <aside className="cartao min-h-0 space-y-3 overflow-y-auto !p-4">
+        <div className="flex min-h-0 min-w-0 items-center gap-2 overflow-auto p-1 min-[1200px]:flex-col lg:[grid-area:tira]" role="group" aria-label="Slides" onKeyDown={tecladoNaTira}>
+          {slides.map((s, i) => (
+            <ContextMenu.Root key={i}>
+              <ContextMenu.Trigger asChild>
+                <button type="button" data-miniatura={i + 1} tabIndex={i === ativo ? 0 : -1} aria-label={`Slide ${i + 1}`} aria-current={i === ativo} onClick={() => ir(i)} onContextMenu={() => ir(i)} className={`flex-none rounded-md border-2 p-0.5 ${i === ativo ? "border-controle" : "border-transparent"}`}>
+                  <Tela slide={s} marca={marca} formato={formato} imagens={imagens} total={slides.length} indice={i} largura={200} className="h-20 w-auto rounded min-[1200px]:h-auto min-[1200px]:w-20" />
+                </button>
+              </ContextMenu.Trigger>
+              <ContextMenu.Portal>
+                <ContextMenu.Content className="cartao text-texto z-50 min-w-48 !p-1 shadow-xl">
+                  {acoesDoSlide.map((a) => <ContextMenu.Item key={a.nome} className="item-menu" disabled={a.desligado} onSelect={a.fazer}>{a.nome}</ContextMenu.Item>)}
+                </ContextMenu.Content>
+              </ContextMenu.Portal>
+            </ContextMenu.Root>
+          ))}
+          <button type="button" className="btn btn-secundaria btn-icone sticky right-0 bottom-0 flex-none" aria-label="Adicionar slide" disabled={cheioDeSlides} onClick={adicionar}><Plus size={16} aria-hidden="true" /></button>
+        </div>
+
+        <aside className="cartao min-h-0 space-y-3 overflow-y-auto !p-4 lg:[grid-area:painel]">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm">Slide {ativo + 1} de {slides.length}</h2>
             <div className="flex">
@@ -298,23 +354,32 @@ function Editor({ inicial }: { inicial: Carousel }) {
               <button type="button" className="btn btn-texto btn-icone" aria-label="Remover slide" disabled={slides.length === 1} onClick={remover}><Trash2 size={16} aria-hidden="true" /></button>
             </div>
           </div>
-          {!!problemas[ativo]?.length && (
-            <div className="border-borda bg-superficie space-y-2 rounded-xl border p-3" role="alert" aria-label="Avisos de leitura">
-              <ul className="text-titulo space-y-1 text-xs">{problemas[ativo].map((p) => <li key={p.tipo}>{AVISOS[p.tipo]}</li>)}</ul>
-              <button type="button" className="btn btn-secundaria w-full" onClick={organizar}>Organizar este slide</button>
-              <p className="text-xs">Move imagens e objetos; o texto não é alterado. Dá para desfazer.</p>
-            </div>
-          )}
           <Abas
             ativa={aba}
             aoMudar={setAba}
             abas={[
               { id: "texto", nome: "Texto", conteudo: <AbaTexto slide={slide} mudar={mudar} /> },
               { id: "estilo", nome: "Estilo", conteudo: <AbaEstilo slide={slide} marca={marca} fotos={fotos} mudar={mudar} aoErrar={setErro} aplicarATodos={aplicarATodos} trocarEstilo={() => setTrocandoEstilo(true)} /> },
-              { id: "camadas", nome: "Camadas", conteudo: <AbaCamadas slide={slide} marca={marca} fotos={fotos} selecionada={selecionada} selecionar={setSelecionada} mudar={mudar} aoErrar={setErro} receberFoto={receberFoto} imagens={imagens} formato={formato} /> },
+              {
+                id: "camadas",
+                nome: "Camadas",
+                conteudo: (
+                  <>
+                    {!camadasNoCelular && (
+                      <div className="space-y-3 md:hidden">
+                        <p className="text-sm">Mover e ajustar camadas fica melhor em uma tela maior.</p>
+                        <button type="button" className="btn btn-secundaria w-full" onClick={() => setCamadasNoCelular(true)}>Editar assim mesmo</button>
+                      </div>
+                    )}
+                    <div className={camadasNoCelular ? "space-y-4" : "space-y-4 max-md:hidden"}>
+                      <AbaCamadas slide={slide} marca={marca} fotos={fotos} selecionada={selecionada} selecionar={setSelecionada} mudar={mudar} aoErrar={setErro} receberFoto={receberFoto} imagens={imagens} formato={formato} />
+                    </div>
+                  </>
+                ),
+              },
               {
                 id: "post",
-                nome: "Post",
+                nome: "Publicação",
                 conteudo: (
                   <>
                     {marcas.length > 1 && (
@@ -326,18 +391,9 @@ function Editor({ inicial }: { inicial: Carousel }) {
                       </label>
                     )}
                     <label className="block"><span className="rotulo">Data de publicação</span><input type="date" className="campo" value={data} onChange={(e) => setData(e.target.value)} /></label>
-                    <label className="block">
-                      <span className="rotulo">Situação</span>
-                      <select className="campo" value={status} onChange={(e) => setStatus(e.target.value)}>
-                        {Object.entries(NOMES_DE_STATUS).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
-                      </select>
-                    </label>
                     <label className="block"><span className="rotulo">Legenda</span><textarea className="campo" name="legenda" rows={7} maxLength={2200} value={legenda} onChange={(e) => { setLegenda(e.target.value); setCopiada(false); }} /></label>
                     <button type="button" className="btn btn-secundaria w-full" disabled={!legenda} onClick={() => navigator.clipboard.writeText(legenda).then(() => setCopiada(true), () => setErro("Não foi possível copiar."))}>
                       <Copy size={16} aria-hidden="true" />{copiada ? "Legenda copiada" : "Copiar legenda"}
-                    </button>
-                    <button type="button" className="btn btn-secundaria w-full" disabled={baixando} onClick={() => baixar(() => baixarSlide({ ...pedido, apenas: ativo }))}>
-                      <Download size={16} aria-hidden="true" />Baixar só este slide
                     </button>
                     {!VERSAO_ABERTA && <p className="text-xs">No teste grátis as imagens saem com a marca d'água CazaTech.</p>}
                   </>

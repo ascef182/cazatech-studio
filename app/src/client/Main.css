@@ -142,5 +142,14 @@
   .barra-celular > * { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: .35rem 0; border-radius: .75rem; font-size: .6875rem; font-weight: 500; }
   .barra-celular a[aria-current="page"] { background: var(--color-selecao-fundo); color: var(--color-selecao-texto); font-weight: 600; }
 
+  /* Editor: empilhado no celular; com a tira embaixo no notebook; com a tira ao lado em telas largas. */
+  .editor-grade { display: flex; flex-direction: column; gap: .75rem; }
+  @media (min-width: 64rem) {
+    .editor-grade { display: grid; min-height: 0; flex: 1; grid-template: "palco painel" minmax(0, 1fr) "tira painel" auto / minmax(0, 1fr) 20rem; }
+  }
+  @media (min-width: 75rem) {
+    .editor-grade { grid-template: "tira palco painel" minmax(0, 1fr) / 6.5rem minmax(0, 1fr) 21rem; }
+  }
+
   @media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important; } .animate-pulse { animation: none !important; } }
 }

@@ -111,11 +111,21 @@ export function AbaTexto({ slide, mudar }: { slide: Slide; mudar: Mudar }) {
   );
 }
 
+function Grupo({ nome, aberto, children }: { nome: string; aberto?: boolean; children: ReactNode }) {
+  return (
+    <details className="border-borda border-t" open={aberto}>
+      <summary className="text-titulo cursor-pointer py-2.5 text-sm font-semibold">{nome}</summary>
+      <div className="space-y-4 pt-1 pb-3">{children}</div>
+    </details>
+  );
+}
+
 export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos, trocarEstilo }: { slide: Slide; marca: DadosDaMarca; fotos: ImagemSalva[]; mudar: Mudar; aoErrar: (m: string) => void; aplicarATodos: () => void; trocarEstilo: () => void }) {
   const rodape = slide.rodape ?? { mostrar: true, texto: "" };
   return (
     <>
       <button type="button" className="btn btn-primaria w-full" onClick={trocarEstilo}>Trocar o estilo do carrossel</button>
+      <Grupo nome="Fundo" aberto>
       <Cor rotulo={slide.corFundo ? "Cor do fundo" : "Cor do fundo (automática)"} valor={slide.corFundo ?? "#f2ede3"} aoMudar={(corFundo) => mudar({ corFundo, fundo: "liso" })} />
       {slide.corFundo && <button type="button" className="btn btn-texto" onClick={() => mudar({ corFundo: undefined })}>Voltar ao fundo da marca</button>}
       <Escolha rotulo="Fundo" valor={slide.fundo} opcoes={FUNDOS.map((f) => [f, NOMES_DE_FUNDO[f]])} aoMudar={(fundo) => mudar({ fundo })} />
@@ -137,18 +147,21 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos, 
         </div>
       )}
       <Deslizante rotulo="Escurecer o fundo" max={90} valor={slide.veu ?? (slide.fundo === "imagem" ? 55 : 0)} aoMudar={(veu) => mudar({ veu })} />
+      <Escolha rotulo="Textura do fundo" valor={slide.textura ?? ""} opcoes={[["", "Nenhuma"], ["amassado", "Papel amassado"], ["trama", "Trama fina"]]} aoMudar={(t) => mudar({ textura: t || undefined })} />
+      <Chave rotulo="Granulado no fundo" ligada={!!slide.granulado} aoMudar={(granulado) => mudar({ granulado })} />
+      </Grupo>
+      <Grupo nome="Tipografia">
       <Escolha rotulo="Fonte do título" valor={slide.fonteTitulo ?? ""} opcoes={[["", "A da marca"], ...(Object.keys(FONTES) as Fonte[]).map((f) => [f, NOMES_DE_FONTE[f]] as [Fonte, string])]} aoMudar={(f) => mudar({ fonteTitulo: f || undefined })} />
       <Escolha rotulo="Fonte dos textos menores" valor={slide.fonteTexto ?? ""} opcoes={[["", "A da marca"], ...(Object.keys(FONTES) as Fonte[]).map((f) => [f, NOMES_DE_FONTE[f]] as [Fonte, string])]} aoMudar={(f) => mudar({ fonteTexto: f || undefined })} />
       <Escolha rotulo="Fonte das palavras destacadas" valor={slide.fonteDestaque ?? ""} opcoes={[["", "A mesma do título"], ...(Object.keys(FONTES) as Fonte[]).map((f) => [f, NOMES_DE_FONTE[f]] as [Fonte, string])]} aoMudar={(f) => mudar({ fonteDestaque: f || undefined })} />
-      <Escolha rotulo="Textura do fundo" valor={slide.textura ?? ""} opcoes={[["", "Nenhuma"], ["amassado", "Papel amassado"], ["trama", "Trama fina"]]} aoMudar={(t) => mudar({ textura: t || undefined })} />
       <Chave rotulo="Título em itálico" ligada={!!slide.italico} aoMudar={(italico) => mudar({ italico })} />
+      <Chave rotulo="Título em maiúsculas" ligada={!!slide.caixaAlta} aoMudar={(caixaAlta) => mudar({ caixaAlta })} />
       <Chave rotulo="Tarja nas palavras destacadas" ligada={!!slide.marcaTexto} aoMudar={(marcaTexto) => mudar({ marcaTexto })} />
-      <Escolha rotulo="Estilo do botão" valor={slide.botao ?? "pilula"} opcoes={BOTOES.map((b) => [b, NOMES_DE_BOTAO[b]])} aoMudar={(botao) => mudar({ botao })} />
-      <Chave rotulo="Moldura" ligada={!!slide.moldura} aoMudar={(ligada) => mudar({ moldura: ligada ? { cor: "marca", largura: 8, recuo: 32 } : undefined })} />
-      {slide.moldura && <Deslizante rotulo="Espessura da moldura" min={1} max={40} valor={slide.moldura.largura} aoMudar={(largura) => mudar({ moldura: { ...slide.moldura!, largura } })} />}
       <Cor rotulo={slide.corTexto ? "Cor do texto" : "Cor do texto (automática)"} valor={slide.corTexto ?? "#17141f"} aoMudar={(corTexto) => mudar({ corTexto })} />
       {slide.corTexto && <button type="button" className="btn btn-texto" onClick={() => mudar({ corTexto: undefined })}>Voltar à cor automática</button>}
-      <Chave rotulo="Granulado no fundo" ligada={!!slide.granulado} aoMudar={(granulado) => mudar({ granulado })} />
+      <Chave rotulo="Sombra no texto" ligada={!!slide.sombraTexto} aoMudar={(sombraTexto) => mudar({ sombraTexto })} />
+      </Grupo>
+      <Grupo nome="Cabeçalho e rodapé">
       <Chave rotulo="Cabeçalho no topo" ligada={!!slide.cabecalho?.mostrar} aoMudar={(mostrar) => mudar({ cabecalho: { mostrar, texto: slide.cabecalho?.texto ?? "", estilo: slide.cabecalho?.estilo } })} />
       {slide.cabecalho?.mostrar && <Escolha rotulo="Desenho do cabeçalho" valor={slide.cabecalho.estilo ?? "numero"} opcoes={[["numero", "Número e assinatura"], ["tres", "Três pontas (separe com /)"], ["pilulas", "Pílulas (separe com /)"]]} aoMudar={(estilo) => mudar({ cabecalho: { ...slide.cabecalho!, estilo } })} />}
       {slide.cabecalho?.mostrar && (
@@ -157,7 +170,20 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos, 
           <input className="campo" maxLength={60} placeholder="Ex.: Design, sites e automações" value={slide.cabecalho.texto} onChange={(e) => mudar({ cabecalho: { ...slide.cabecalho!, texto: e.target.value } })} />
         </label>
       )}
-      <Chave rotulo="Título em maiúsculas" ligada={!!slide.caixaAlta} aoMudar={(caixaAlta) => mudar({ caixaAlta })} />
+      <div className="border-borda space-y-3 border-t pt-4">
+        <Chave rotulo="Mostrar rodapé" ligada={rodape.mostrar} aoMudar={(mostrar) => mudar({ rodape: { ...rodape, mostrar } })} />
+        {rodape.mostrar && (
+          <label className="block">
+            <span className="rotulo">Texto do rodapé</span>
+            <input className="campo" maxLength={60} placeholder={marca.handle || "Número da página"} value={rodape.texto} onChange={(e) => mudar({ rodape: { ...rodape, texto: e.target.value } })} />
+          </label>
+        )}
+      </div>
+      </Grupo>
+      <Grupo nome="Acabamento">
+      <Escolha rotulo="Estilo do botão" valor={slide.botao ?? "pilula"} opcoes={BOTOES.map((b) => [b, NOMES_DE_BOTAO[b]])} aoMudar={(botao) => mudar({ botao })} />
+      <Chave rotulo="Moldura" ligada={!!slide.moldura} aoMudar={(ligada) => mudar({ moldura: ligada ? { cor: "marca", largura: 8, recuo: 32 } : undefined })} />
+      {slide.moldura && <Deslizante rotulo="Espessura da moldura" min={1} max={40} valor={slide.moldura.largura} aoMudar={(largura) => mudar({ moldura: { ...slide.moldura!, largura } })} />}
       <label className="block">
         <span className="rotulo">Palavra gigante ao fundo</span>
         <input className="campo" maxLength={30} placeholder="Ex.: PSICO/LOGIA" value={slide.gigante?.texto ?? ""} onChange={(e) => mudar({ gigante: e.target.value ? { texto: e.target.value, contorno: slide.gigante?.contorno ?? false } : undefined })} />
@@ -169,16 +195,7 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos, 
           <Deslizante rotulo="Altura da palavra gigante" valor={slide.gigante.y ?? 50} aoMudar={(y) => mudar({ gigante: { ...slide.gigante!, y } })} />
         </>
       )}
-      <Chave rotulo="Sombra no texto" ligada={!!slide.sombraTexto} aoMudar={(sombraTexto) => mudar({ sombraTexto })} />
-      <div className="border-borda space-y-3 border-t pt-4">
-        <Chave rotulo="Mostrar rodapé" ligada={rodape.mostrar} aoMudar={(mostrar) => mudar({ rodape: { ...rodape, mostrar } })} />
-        {rodape.mostrar && (
-          <label className="block">
-            <span className="rotulo">Texto do rodapé</span>
-            <input className="campo" maxLength={60} placeholder={marca.handle || "Número da página"} value={rodape.texto} onChange={(e) => mudar({ rodape: { ...rodape, texto: e.target.value } })} />
-          </label>
-        )}
-      </div>
+      </Grupo>
       <button type="button" className="btn btn-secundaria w-full" onClick={aplicarATodos}>Usar este estilo em todos os slides</button>
     </>
   );
@@ -322,7 +339,7 @@ export function AbaCamadas({ slide, marca, fotos, selecionada, selecionar, mudar
         <ul className="space-y-1" aria-label="Camadas, da frente para trás">
           {pilha.toReversed().map((c) => (
             <li key={c.id}>
-              <button type="button" aria-pressed={c.id === selecionada} onClick={() => selecionar(c.id)} className={`w-full truncate rounded-lg px-3 py-2 text-left text-sm ${c.id === selecionada ? "bg-primaria text-sobre-primaria font-bold" : "bg-superficie"}`}>
+              <button type="button" aria-pressed={c.id === selecionada} onClick={() => selecionar(c.id)} className={`w-full truncate rounded-lg px-3 py-2 text-left text-sm ${c.id === selecionada ? "bg-selecao-fundo text-selecao-texto font-semibold" : "bg-superficie"}`}>
                 {c.tipo === "texto" ? c.texto || "Texto vazio" : c.tipo === "elemento" ? `3D: ${ELEMENTOS[c.elemento][0]}` : c.tipo === "forma" ? NOMES_DE_FORMA[c.forma] : c.tipo === "peca" ? NOMES_DE_PECA[c.peca] : NOMES_DE_CAMADA[c.tipo]}
                 {c.atras && " (atrás do texto)"}
               </button>
