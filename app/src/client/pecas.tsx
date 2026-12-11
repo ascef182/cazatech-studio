@@ -4,7 +4,7 @@ import { carregarElementos } from "../studio/elementos";
 import { carregarFotos } from "../studio/fotos";
 import { type Slide } from "../studio/opcoes";
 
-export const MARCA_DE_EXEMPLO = { name: "Sua marca", handle: "@suamarca", color: "#DB2777", theme: "claro", font: "moderna", logoId: null };
+export const MARCA_DE_EXEMPLO = { name: "Sua marca", handle: "@suamarca", color: "#6C3CFF", theme: "claro", font: "moderna", logoId: null };
 
 // `memo`: ao arrastar uma camada, só o slide que mudou é redesenhado.
 export const Tela = memo(function Tela({ slide, largura = 360, className = "", aoDesenhar, ...opcoes }: { slide: Slide; largura?: number; className?: string; aoDesenhar?: (caixas: Caixas) => void } & Opcoes) {
@@ -24,16 +24,18 @@ export const Tela = memo(function Tela({ slide, largura = 360, className = "", a
   return <canvas ref={ref} role="img" aria-label={slide.titulo.replaceAll("*", "") || "Slide sem título"} className={className} />;
 });
 
-export function Pagina({ titulo, resumo, acoes, children }: { titulo: ReactNode; resumo?: string; acoes?: ReactNode; children: ReactNode }) {
+// Título, resumo e ações em cima; filtros numa linha própria.
+export function Pagina({ titulo, resumo, acoes, filtros, children }: { titulo: ReactNode; resumo?: string; acoes?: ReactNode; filtros?: ReactNode; children: ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
         <div>
-          <h1 className="text-2xl">{titulo}</h1>
+          <h1 className="text-[1.75rem] leading-tight">{titulo}</h1>
           {resumo && <p className="mt-0.5 text-sm">{resumo}</p>}
         </div>
         {acoes}
       </div>
+      {filtros && <div className="flex flex-wrap items-center gap-2">{filtros}</div>}
       {children}
     </div>
   );
@@ -49,7 +51,21 @@ export function Vazio({ titulo, texto, children }: { titulo: string; texto: stri
   );
 }
 
-export const Erro = () => <p className="cartao text-erro text-sm" role="alert">Não foi possível carregar. Atualize a página.</p>;
+export function Aviso({ tipo = "info", acao, children }: { tipo?: "info" | "alerta" | "erro"; acao?: ReactNode; children: ReactNode }) {
+  const cor = { info: "text-titulo", alerta: "text-alerta", erro: "text-erro" }[tipo];
+  return (
+    <div className="cartao flex flex-wrap items-center justify-between gap-3 !py-3" role={tipo === "erro" ? "alert" : "status"}>
+      <p className={`text-sm ${cor}`}>{children}</p>
+      {acao}
+    </div>
+  );
+}
+
+export const Erro = () => (
+  <Aviso tipo="erro" acao={<button type="button" className="btn btn-secundaria" onClick={() => location.reload()}>Tentar de novo</button>}>
+    Não foi possível carregar.
+  </Aviso>
+);
 
 // Esqueleto durante o carregamento: tela vazia daria a impressão de que não há nada.
 export const Esqueleto = () => (

@@ -1,14 +1,14 @@
 // Componentes no padrão shadcn: o código fica no projeto, a acessibilidade vem do Radix.
-import { Dialog, Slider, Switch, Tabs } from "radix-ui";
+import { Dialog, DropdownMenu, Slider, Switch, Tabs, Toast, Tooltip } from "radix-ui";
 import { X } from "lucide-react";
-import { type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 
 export function Abas({ abas, ativa, aoMudar }: { abas: { id: string; nome: string; conteudo: ReactNode }[]; ativa?: string; aoMudar?: (id: string) => void }) {
   return (
     <Tabs.Root defaultValue={abas[0].id} value={ativa} onValueChange={aoMudar}>
       <Tabs.List className="segmentado flex w-full">
         {abas.map((a) => (
-          <Tabs.Trigger key={a.id} value={a.id} className="text-texto data-[state=active]:text-titulo data-[state=active]:shadow-suave flex-1 data-[state=active]:bg-white data-[state=active]:font-bold">
+          <Tabs.Trigger key={a.id} value={a.id} className="text-texto data-[state=active]:text-titulo data-[state=active]:shadow-suave flex-1 data-[state=active]:bg-elevado data-[state=active]:font-semibold">
             {a.nome}
           </Tabs.Trigger>
         ))}
@@ -54,7 +54,7 @@ export function Janela({ aberta, aoMudar, titulo, descricao, children }: { abert
   return (
     <Dialog.Root open={aberta} onOpenChange={aoMudar}>
       <Dialog.Portal>
-        <Dialog.Overlay className="bg-titulo/30 fixed inset-0 z-50" />
+        <Dialog.Overlay className="bg-black/40 fixed inset-0 z-50" />
         <Dialog.Content className="cartao fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[min(28rem,92vw)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto !p-6">
           <div className="flex items-start justify-between gap-3">
             <Dialog.Title className="text-titulo text-lg font-bold">{titulo}</Dialog.Title>
@@ -65,5 +65,70 @@ export function Janela({ aberta, aoMudar, titulo, descricao, children }: { abert
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+export type ItemDeMenu = { nome: string; Icone?: typeof X; aoEscolher: () => void; desligado?: boolean };
+
+export function Menu({ itens, titulo, lado = "bottom", children }: { itens: ItemDeMenu[]; titulo?: string; lado?: "top" | "bottom"; children: ReactNode }) {
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content side={lado} align="end" sideOffset={6} className="cartao text-texto z-50 min-w-52 !p-1 shadow-xl">
+          {titulo && <DropdownMenu.Label className="truncate px-2.5 py-1.5 text-xs">{titulo}</DropdownMenu.Label>}
+          {itens.map(({ nome, Icone, aoEscolher, desligado }) => (
+            <DropdownMenu.Item key={nome} className="item-menu" disabled={desligado} onSelect={aoEscolher}>
+              {Icone && <Icone size={16} strokeWidth={1.75} aria-hidden="true" />}
+              {nome}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+/** Nome ao lado de um botão que só tem ícone. */
+export function Dica({ texto, className = "", children }: { texto: string; className?: string; children: ReactNode }) {
+  return (
+    <Tooltip.Provider delayDuration={200}>
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Content side="right" sideOffset={8} className={`bg-titulo text-cartao z-50 rounded-md px-2 py-1 text-xs ${className}`}>{texto}</Tooltip.Content>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    </Tooltip.Provider>
+  );
+}
+
+// Resultado de uma ação, mesmo que a tela que a disparou já tenha sumido.
+type Notificacao = { id: number; texto: string };
+let notificacoes: Notificacao[] = [];
+let proxima = 0;
+const ouvintes = new Set<() => void>();
+const publicar = (novas: Notificacao[]) => {
+  notificacoes = novas;
+  ouvintes.forEach((ouvir) => ouvir());
+};
+const assinar = (ouvir: () => void) => {
+  ouvintes.add(ouvir);
+  return () => void ouvintes.delete(ouvir);
+};
+export const notificar = (texto: string) => publicar([...notificacoes, { id: ++proxima, texto }]);
+
+export function Notificacoes() {
+  const lista = useSyncExternalStore(assinar, () => notificacoes, () => notificacoes);
+  return (
+    <Toast.Provider duration={4000} label="Aviso">
+      {lista.map((n) => (
+        <Toast.Root key={n.id} className="cartao text-titulo flex items-center gap-3 !py-2 !pr-2 text-sm shadow-xl" onOpenChange={(aberta) => !aberta && publicar(notificacoes.filter((x) => x.id !== n.id))}>
+          <Toast.Title className="flex-1">{n.texto}</Toast.Title>
+          <Toast.Close className="btn btn-texto btn-icone" aria-label="Fechar"><X size={14} aria-hidden="true" /></Toast.Close>
+        </Toast.Root>
+      ))}
+      <Toast.Viewport label="Avisos ({hotkey})" className="fixed right-3 bottom-24 z-50 flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2 md:bottom-4" />
+    </Toast.Provider>
   );
 }

@@ -50,7 +50,7 @@ export function Armazenamento() {
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-titulo text-sm">Apagar de vez? Não dá para desfazer.</p>
               <button type="button" className="btn btn-texto" onClick={() => setConfirmar(false)}>Manter</button>
-              <button type="button" className="btn btn-secundaria text-erro" onClick={apagar}>Apagar {livres.length}</button>
+              <button type="button" className="btn btn-perigo" onClick={apagar}>Apagar {livres.length}</button>
             </div>
           ) : (
             <button type="button" className="btn btn-secundaria" onClick={() => setConfirmar(true)}>Apagar as sem uso</button>
