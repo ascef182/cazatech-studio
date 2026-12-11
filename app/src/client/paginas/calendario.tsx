@@ -11,10 +11,11 @@ import { baixarZipDoMes } from "../../studio/exportar";
 import { type DadosDaMarca, type Formato, type Imagens, type Slide } from "../../studio/opcoes";
 import { DIAS_DE_POSTAGEM, gerarPosts, RAMOS } from "../../studio/pautas";
 import { useImagens } from "../imagens";
-import { useMarcas } from "../marcas";
+import { SeletorDeMarca, useMarcas } from "../marcas";
 import { ondeSaoUsadas } from "../../studio/uso";
 import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Tela, Vazio } from "../pecas";
 import { Janela } from "../ui";
+import { NOMES_DE_STATUS } from "./carrosseis";
 
 const VISUAIS = ESTILOS.flatMap((estilo) => (estilo.paletas.length ? estilo.paletas : [undefined]).map((paleta) => ({ id: estilo.nome + (paleta?.nome ?? ""), nome: paleta ? `${estilo.nome}, ${paleta.nome.toLowerCase()}` : estilo.nome, estilo, paleta })));
 const visualDoRamo = (id: string) => VISUAIS.find((v) => v.estilo.nome === RAMOS.find((r) => r.id === id)?.visual)?.id ?? "";
@@ -42,8 +43,8 @@ function Post({ c, marcaDe, imagens, compacto }: Visual & { c: Carousel; compact
       data-post={c.title}
       onClick={() => navegar(routes.EditorRoute.build({ params: { id: c.id } }))}
       style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
-      className={`bg-white border-borda relative flex w-full items-center gap-2 rounded-lg border p-1 text-left ${isDragging ? "shadow-suave z-20 opacity-90" : ""}`}
-      aria-label={`${c.title}, ${c.status}`}
+      className={`bg-cartao border-borda relative flex w-full items-center gap-2 rounded-lg border p-1 text-left ${isDragging ? "shadow-suave z-20 opacity-90" : ""}`}
+      aria-label={`${c.title}, ${NOMES_DE_STATUS[c.status]}`}
     >
       <Tela slide={slides[0]} marca={marcaDe(c.brandId)} imagens={imagens} formato={c.format as Formato} indice={0} total={slides.length} largura={140} className={`h-auto flex-none rounded ${compacto ? "w-9" : "w-12"}`} />
       <span className="text-titulo line-clamp-2 min-w-0 flex-1 text-[11px] leading-tight">{c.title}</span>
@@ -55,7 +56,7 @@ function Post({ c, marcaDe, imagens, compacto }: Visual & { c: Carousel; compact
 function Alvo({ id, className, children, rotulo }: { id: string; className: string; children: ReactNode; rotulo: string }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   return (
-    <div ref={setNodeRef} data-dia={id} role="group" aria-label={rotulo} className={`${className} ${isOver ? "bg-primaria/40" : ""}`}>
+    <div ref={setNodeRef} data-dia={id} role="group" aria-label={rotulo} className={`${className} ${isOver ? "bg-primaria/15" : ""}`}>
       {children}
     </div>
   );
@@ -140,16 +141,20 @@ export function CalendarioPage() {
     <Pagina
       titulo={nomeDoMes.charAt(0).toUpperCase() + nomeDoMes.slice(1)}
       resumo={`${doMes.length} ${doMes.length === 1 ? "post" : "posts"} no mês. Arraste para mudar o dia.`}
-      acoes={
-        <div className="flex flex-wrap gap-2">
+      filtros={
+        <>
+          <button type="button" className="btn btn-secundaria btn-icone" aria-label="Mês anterior" onClick={() => andar(-1)}><ChevronLeft size={16} aria-hidden="true" /></button>
+          <button type="button" className="btn btn-secundaria btn-icone" aria-label="Próximo mês" onClick={() => andar(1)}><ChevronRight size={16} aria-hidden="true" /></button>
           {marcas.length > 1 && (
-            <select className="campo w-auto" aria-label="Mostrar a marca" value={soDaMarca} onChange={(e) => setSoDaMarca(e.target.value)}>
+            <select className="campo !w-auto" aria-label="Mostrar a marca" value={soDaMarca} onChange={(e) => setSoDaMarca(e.target.value)}>
               <option value="">Todas as marcas</option>
               {marcas.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           )}
-          <button type="button" className="btn btn-secundaria btn-icone" aria-label="Mês anterior" onClick={() => andar(-1)}><ChevronLeft size={16} aria-hidden="true" /></button>
-          <button type="button" className="btn btn-secundaria btn-icone" aria-label="Próximo mês" onClick={() => andar(1)}><ChevronRight size={16} aria-hidden="true" /></button>
+        </>
+      }
+      acoes={
+        <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-secundaria" disabled={!doMes.length || !!progresso} onClick={baixar}>
             <Download size={16} aria-hidden="true" />{progresso && !gerando ? progresso : "Baixar mês"}
           </button>
@@ -206,16 +211,16 @@ export function CalendarioPage() {
 
       <p className="flex flex-wrap gap-4 text-xs">
         {Object.entries(BOLINHA).map(([nome, cor]) => (
-          <span key={nome} className="flex items-center gap-1.5"><span aria-hidden="true" className={`size-2 rounded-full ${cor}`} />{nome}</span>
+          <span key={nome} className="flex items-center gap-1.5"><span aria-hidden="true" className={`size-2 rounded-full ${cor}`} />{NOMES_DE_STATUS[nome]}</span>
         ))}
       </p>
 
       <Janela aberta={gerando} aoMudar={setGerando} titulo="Gerar mês" descricao={`Preenche os dias livres de ${nomeDoMes}, de hoje em diante, com pautas do seu ramo. Nada do que já existe é alterado.`}>
         {!ativa ? (
-          <div className="mt-4"><Vazio titulo="Falta a sua marca" texto="Os posts saem com o seu nome e as suas cores."><Link to={routes.MarcaRoute.to} className="btn btn-primaria">Configurar marca</Link></Vazio></div>
+          <div className="mt-4"><Vazio titulo="Falta a sua marca" texto="Os posts saem com o seu nome e as suas cores."><Link to={routes.MarcasRoute.to} className="btn btn-primaria">Configurar marca</Link></Vazio></div>
         ) : (
           <div className="mt-4 space-y-4">
-            {marcas.length > 1 && <p className="text-titulo text-sm">Os posts serão da marca <strong>{ativa.name}</strong>. Para outra, troque a marca ativa em Minha marca.</p>}
+            <SeletorDeMarca />
             <label className="block">
               <span className="rotulo">Ramo</span>
               <select className="campo" value={ramo} onChange={(e) => { setRamo(e.target.value); setVisualEscolhido(visualDoRamo(e.target.value)); }}>

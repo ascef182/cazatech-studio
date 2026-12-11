@@ -1,6 +1,7 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { type Brand } from "wasp/entities";
 import { atualizarMarca, criarMarca, salvarMarca } from "wasp/client/operations";
+import { Navigate, useNavigate, useParams } from "react-router";
 import { Link, routes } from "wasp/client/router";
 import { slidesDoModelo } from "../../studio/modelos";
 import { FONTES, NOMES_DE_FONTE } from "../../studio/opcoes";
@@ -8,44 +9,60 @@ import { enviarImagem, useImagens } from "../imagens";
 import { escolherMarca, useMarcas } from "../marcas";
 import { Erro, Esqueleto, Pagina, Tela } from "../pecas";
 
-const CORES = ["#DB2777", "#6C3CFF", "#0F766E", "#C2410C", "#1D4ED8"];
+const CORES = ["#6C3CFF", "#DB2777", "#0F766E", "#C2410C", "#1D4ED8"];
 const TONS = ["Acolhedor e direto", "Técnico e preciso", "Descontraído"];
 const EXEMPLO = slidesDoModelo({ slides: [
   ["Sua chamada", "Assim ficam os seus carrosséis", "Nome, cor e fundo entram sozinhos."],
   ["Fim", "Chame para a ação", "No último slide.", "Falar com a gente"],
 ] });
 
+// O endereço antigo continua valendo.
+export const MarcaAntigaPage = () => <Navigate to={routes.MarcasRoute.to} replace />;
+
 export function MarcaPage() {
   const { marcas, ativa, isLoading, error } = useMarcas();
+  const { id } = useParams();
+  const navegar = useNavigate();
   const [nova, setNova] = useState(false);
+  const daRota = marcas.find((m) => m.id === id);
+  // Abrir o endereço de uma marca faz dela a última usada.
+  useEffect(() => {
+    if (daRota) escolherMarca(daRota.id);
+  }, [daRota?.id]);
   if (error) return <Erro />;
   if (isLoading) return <Esqueleto />;
-  const atual = nova ? null : ativa;
+  if (id && !daRota) return <Navigate to={routes.MarcasRoute.to} replace />;
+  const atual = nova ? null : (daRota ?? ativa);
+  const abrir = (marcaId: string) => {
+    setNova(false);
+    escolherMarca(marcaId);
+    navegar(routes.MarcaDetalheRoute.build({ params: { id: marcaId } }));
+  };
   return (
     <Formulario
       key={atual?.id ?? "nova"}
       marca={atual}
       primeira={!marcas.length}
-      aoCriar={(id) => {
-        escolherMarca(id);
+      aoCriar={(criada) => {
+        escolherMarca(criada);
         setNova(false);
+        // A lista ainda pode não ter a marca nova: fica em /marcas, que mostra a última usada.
+        navegar(routes.MarcasRoute.to);
       }}
       seletor={
         !!marcas.length && (
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="segmentado max-w-full overflow-x-auto" role="group" aria-label="Marca ativa">
-              {marcas.map((m) => <button key={m.id} type="button" aria-pressed={!nova && m.id === ativa?.id} onClick={() => { escolherMarca(m.id); setNova(false); }}>{m.name}</button>)}
-              {nova && <button type="button" aria-pressed>Nova marca</button>}
-            </div>
-            {!nova && <button type="button" className="btn btn-secundaria" onClick={() => setNova(true)}>Nova marca</button>}
+          <div className="segmentado max-w-full overflow-x-auto" role="group" aria-label="Marca">
+            {marcas.map((m) => <button key={m.id} type="button" aria-pressed={!nova && m.id === atual?.id} onClick={() => abrir(m.id)}>{m.name}</button>)}
+            {nova && <button type="button" aria-pressed>Nova marca</button>}
           </div>
         )
       }
+      acao={!!marcas.length && !nova && <button type="button" className="btn btn-secundaria" onClick={() => setNova(true)}>Nova marca</button>}
     />
   );
 }
 
-function Formulario({ marca, primeira, seletor, aoCriar }: { marca: Brand | null; primeira: boolean; seletor: ReactNode; aoCriar: (id: string) => void }) {
+function Formulario({ marca, primeira, seletor, acao, aoCriar }: { marca: Brand | null; primeira: boolean; seletor: ReactNode; acao: ReactNode; aoCriar: (id: string) => void }) {
   const [dados, setDados] = useState({
     name: marca?.name ?? "",
     handle: marca?.handle ?? "",
@@ -88,7 +105,7 @@ function Formulario({ marca, primeira, seletor, aoCriar }: { marca: Brand | null
   }
 
   return (
-    <Pagina titulo="Minhas marcas" resumo="A marca escolhida vale para o que você criar. Cada carrossel continua com a sua." acoes={seletor}>
+    <Pagina titulo="Marcas" resumo="A última marca usada vem escolhida na criação. Cada carrossel continua com a sua." filtros={seletor} acoes={acao}>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <form onSubmit={salvar} className="cartao space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">

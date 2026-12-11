@@ -125,14 +125,14 @@ export function CriarComIa({ brandId }: { brandId?: string }) {
   if (!chave.data) {
     return (
       <p className="cartao text-sm">
-        Quer escrever e ilustrar com inteligência artificial, usando a sua própria chave? <Link to={routes.ContaRoute.to} className="text-titulo font-bold underline">Ligar a IA</Link>. É opcional.
+        Quer escrever e ilustrar com inteligência artificial, usando a sua própria chave? <Link to={routes.ConfiguracoesRoute.to} params={{ secao: "ia" }} className="text-titulo font-bold underline">Ligar a IA</Link>. É opcional.
       </p>
     );
   }
 
   async function criar(evento: FormEvent) {
     evento.preventDefault();
-    if (!brandId) return navegar(routes.MarcaRoute.to);
+    if (!brandId) return navegar(routes.MarcasRoute.to);
     setAviso("");
     const falta = /\[[^\]]*\]/.exec(tema);
     if (falta) {

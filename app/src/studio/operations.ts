@@ -154,7 +154,7 @@ export const salvarImagem: SalvarImagem<NovaImagem, { id: string }> = async (arg
   if (data.length > MAXIMO_DE_BYTES_DA_IMAGEM || !ASSINATURAS[mime](data)) throw new HttpError(400, "Imagem inválida.");
   const { _count, _sum } = await context.entities.Image.aggregate({ where: { userId }, _count: true, _sum: { tamanho: true } });
   if (_count >= MAXIMO_DE_IMAGENS || (_sum.tamanho ?? 0) + data.length > MAXIMO_DE_BYTES_NA_CONTA) {
-    throw new HttpError(403, "O espaço de imagens acabou. Em Conta, apague as que não estão em uso.");
+    throw new HttpError(403, "O espaço de imagens acabou. Em Imagens, apague as que não estão em uso.");
   }
   const { id } = await context.entities.Image.create({ data: { userId, kind, mime, data, tamanho: data.length } });
   return { id };

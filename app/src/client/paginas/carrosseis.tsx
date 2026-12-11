@@ -9,8 +9,9 @@ import { useMarcas } from "../marcas";
 import { type Geracao } from "../../studio/ia/geracao";
 import { ondeSaoUsadas } from "../../studio/uso";
 import { Erro, Esqueleto, Pagina, Tela, Vazio } from "../pecas";
+import { notificar } from "../ui";
 
-export const NOMES_DE_STATUS: Record<string, string> = { rascunho: "Rascunho", pronto: "Pronto", postado: "Postado" };
+export const NOMES_DE_STATUS: Record<string, string> = { rascunho: "Rascunho", pronto: "Pronto", postado: "Publicado" };
 
 export function CartaoCarrossel({ carrossel: c, marca, imagens, comAcoes }: { carrossel: Carousel; marca: DadosDaMarca; imagens: Imagens; comAcoes?: boolean }) {
   const [confirmar, setConfirmar] = useState(false);
@@ -19,10 +20,11 @@ export function CartaoCarrossel({ carrossel: c, marca, imagens, comAcoes }: { ca
   const geracao = (c.geracao as unknown as Geracao | null)?.estado;
   const incompleta = geracao && geracao !== "concluida" && geracao !== "cancelada";
 
-  async function tentar(acao: () => Promise<unknown>) {
+  async function tentar(acao: () => Promise<unknown>, feito: string) {
     setAviso("");
     try {
       await acao();
+      notificar(feito);
     } catch {
       setAviso("Não deu certo. Tente de novo.");
     }
@@ -38,6 +40,7 @@ export function CartaoCarrossel({ carrossel: c, marca, imagens, comAcoes }: { ca
         caption: c.caption,
         slides,
       }),
+      "Cópia criada.",
     );
 
   return (
@@ -56,7 +59,7 @@ export function CartaoCarrossel({ carrossel: c, marca, imagens, comAcoes }: { ca
           {confirmar ? (
             <>
               <button type="button" className="btn btn-texto" onClick={() => setConfirmar(false)}>Manter</button>
-              <button type="button" className="btn btn-secundaria text-erro" onClick={() => tentar(() => apagarCarrossel({ id: c.id }))}>Excluir de vez</button>
+              <button type="button" className="btn btn-perigo" onClick={() => tentar(() => apagarCarrossel({ id: c.id }), "Carrossel excluído.")}>Excluir de vez</button>
             </>
           ) : (
             <>
@@ -71,7 +74,7 @@ export function CartaoCarrossel({ carrossel: c, marca, imagens, comAcoes }: { ca
   );
 }
 
-const FILTROS = [["", "Todos"], ["rascunho", "Rascunhos"], ["pronto", "Prontos"], ["postado", "Postados"]];
+const FILTROS = [["", "Todos"], ["rascunho", "Rascunhos"], ["pronto", "Prontos"], ["postado", "Publicados"]];
 
 export function CarrosseisPage() {
   const { marcas, marcaDe, ...marca } = useMarcas();
@@ -86,7 +89,7 @@ export function CarrosseisPage() {
     <Pagina
       titulo="Meus carrosséis"
       resumo={`${lista.data?.length ?? 0} no total`}
-      acoes={
+      filtros={
         <div className="segmentado" role="group" aria-label="Filtrar por situação">
           {FILTROS.map(([valor, nome]) => (
             <button key={nome} type="button" aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>{nome}</button>

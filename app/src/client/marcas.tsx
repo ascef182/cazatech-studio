@@ -36,3 +36,17 @@ export function useMarcas() {
   const marcaDe = (brandId: string) => marcas.find((m) => m.id === brandId) ?? ativa ?? MARCA_DE_EXEMPLO;
   return { marcas, ativa, marcaDe, isLoading: consulta.isLoading, error: consulta.error };
 }
+
+/** Escolha da marca no contexto de criação. Com uma marca só, não aparece. */
+export function SeletorDeMarca() {
+  const { marcas, ativa } = useMarcas();
+  if (marcas.length < 2) return null;
+  return (
+    <label className="text-titulo flex items-center gap-2 text-sm font-medium">
+      Marca
+      <select className="campo !w-auto" value={ativa?.id} onChange={(e) => escolherMarca(e.target.value)}>
+        {marcas.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+      </select>
+    </label>
+  );
+}

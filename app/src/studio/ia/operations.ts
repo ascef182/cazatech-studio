@@ -64,13 +64,13 @@ export const apagarChaveIa: ApagarChaveIa<void, void> = async (_args, context) =
 
 async function chaveDe(userId: string, chaves: PrismaClient["chaveIA"]) {
   const guardada = await chaves.findUnique({ where: { userId } });
-  if (!guardada) throw new HttpError(400, "Coloque a sua chave de IA em Conta antes de usar.");
+  if (!guardada) throw new HttpError(400, "Coloque a sua chave de IA em Configurações antes de usar.");
   const provedor = guardada.provider as Provedor;
   const mestre = segredo();
   try {
     return { ...guardada, provedor, chave: destrancar(guardada.cofre, userId, mestre) };
   } catch {
-    throw new HttpError(400, "Não foi possível abrir a chave guardada. Salve a chave de novo em Conta.");
+    throw new HttpError(400, "Não foi possível abrir a chave guardada. Salve a chave de novo em Configurações.");
   }
 }
 

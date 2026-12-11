@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { criarCarrossel } from "wasp/client/operations";
 import { routes } from "wasp/client/router";
 import { comporSlides } from "../../studio/compor";
@@ -7,12 +7,14 @@ import { ESTILOS, type Estilo } from "../../studio/estilos";
 import { NICHOS, slidesDoModelo, TIPOS, type Modelo } from "../../studio/modelos";
 import { CriarComIa } from "../ia";
 import { useImagens } from "../imagens";
-import { useMarcas } from "../marcas";
+import { SeletorDeMarca, useMarcas } from "../marcas";
 import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Tela } from "../pecas";
 
 export function CriarPage() {
   const { ativa, isLoading, error } = useMarcas();
   const navegar = useNavigate();
+  // A mesma galeria serve às duas entradas; "Criar carrossel" traz também a IA.
+  const criando = useLocation().pathname === routes.CriarRoute.to;
   const [grupo, setGrupo] = useState("criadores");
   const [paletas, setPaletas] = useState<Record<string, number>>({});
   const imagens = useImagens([ativa?.logoId]);
@@ -26,7 +28,7 @@ export function CriarPage() {
   const modelos = ESTILOS.some((e) => e.grupo === grupo) ? ESTILOS.filter((e) => e.grupo === grupo) : grupo === "tipos" ? TIPOS : NICHOS.find((n) => n.id === grupo)!.modelos;
 
   async function usar(modelo: Modelo) {
-    if (!ativa) return navegar(routes.MarcaRoute.to);
+    if (!ativa) return navegar(routes.MarcasRoute.to);
     setOcupado(true);
     setAviso("");
     try {
@@ -40,16 +42,17 @@ export function CriarPage() {
 
   return (
     <Pagina
-      titulo="Modelos"
+      titulo={criando ? "Criar carrossel" : "Modelos"}
       resumo={ativa ? `Já com o nome e a cor da marca ${ativa.name}.` : "Antes de usar um modelo, vamos pedir o nome e a cor da sua marca."}
-      acoes={
+      acoes={<SeletorDeMarca />}
+      filtros={
         <div className="segmentado max-w-full overflow-x-auto" role="group" aria-label="Grupo de modelos">
           {[{ id: "criadores", nome: "Criadores" }, { id: "nichos", nome: "Clínica e imóveis" }, { id: "estilo", nome: "Estilos" }, { id: "impacto", nome: "Alto impacto" }, { id: "tipos", nome: "Por tipo" }, ...NICHOS].map((n) => <button key={n.id} type="button" aria-pressed={n.id === grupo} onClick={() => setGrupo(n.id)}>{n.nome}</button>)}
         </div>
       }
     >
       {aviso && <p className="text-erro text-sm" role="alert">{aviso}</p>}
-      <CriarComIa brandId={ativa?.id} />
+      {criando && <CriarComIa brandId={ativa?.id} />}
       <div className="grid gap-4 xl:grid-cols-2">
         {modelos.map((m) => {
           const slides = slidesDe(m);

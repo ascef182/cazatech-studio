@@ -1,75 +1,123 @@
-import { CalendarDays, GalleryHorizontal, House, LayoutTemplate, Palette, Plus, Star, UserRound } from "lucide-react";
-import { type ReactNode } from "react";
-import { NavLink, useLocation } from "react-router";
+import { CalendarDays, ChevronsUpDown, Ellipsis, GalleryHorizontal, House, Image, LayoutTemplate, LogOut, Palette, Plus, Settings, Star } from "lucide-react";
+import { useEffect, type ReactNode } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router";
 import { type AuthUser } from "wasp/auth";
-import { Link, routes } from "wasp/client/router";
+import { logout } from "wasp/client/auth";
+import { routes } from "wasp/client/router";
 
 import { VERSAO_ABERTA } from "../studio/opcoes";
+import { Dica, Menu, type ItemDeMenu } from "./ui";
 
-const MENU = [
-  { nome: "Início", rota: routes.InicioRoute.to, Icone: House, celular: true },
-  { nome: "Modelos", rota: routes.CriarRoute.to, Icone: LayoutTemplate, celular: true },
-  { nome: "Carrosséis", rota: routes.CarrosseisRoute.to, Icone: GalleryHorizontal, celular: true },
-  { nome: "Calendário", rota: routes.CalendarioRoute.to, Icone: CalendarDays, celular: true },
-  { nome: "Minha marca", rota: routes.MarcaRoute.to, Icone: Palette, celular: true },
+const TRABALHO = [
+  { nome: "Início", rota: routes.InicioRoute.to, Icone: House },
+  { nome: "Carrosséis", rota: routes.CarrosseisRoute.to, Icone: GalleryHorizontal },
+  { nome: "Calendário", rota: routes.CalendarioRoute.to, Icone: CalendarDays },
+  { nome: "Modelos", rota: routes.ModelosRoute.to, Icone: LayoutTemplate },
 ];
-const RODAPE = [
-  ...(VERSAO_ABERTA ? [] : [{ nome: "Plano", rota: routes.PlanoRoute.to, Icone: Star, celular: false }]),
-  { nome: "Conta", rota: routes.ContaRoute.to, Icone: UserRound, celular: false },
+const RECURSOS = [
+  { nome: "Marcas", rota: routes.MarcasRoute.to, Icone: Palette },
+  { nome: "Imagens", rota: routes.ImagensRoute.to, Icone: Image },
 ];
+// Rotas do estúdio fora do menu, mais os começos de rota que levam parâmetro.
+const FORA_DO_MENU: string[] = [routes.CriarRoute.to, routes.ContaRoute.to, routes.PlanoRoute.to, routes.MarcaRoute.to];
+const COM_PARAMETRO = ["/editor/", "/marcas/", "/configuracoes/"];
+type Destino = { nome: string; rota: string; Icone: typeof Plus };
 
 export const emailDe = (usuario: AuthUser) => Object.values(usuario.identities).find(Boolean)?.id ?? "";
 
 export const ehDoEstudio = (caminho: string) =>
-  caminho.startsWith("/editor/") || [...MENU, ...RODAPE].some((i) => i.rota === caminho);
+  COM_PARAMETRO.some((c) => caminho.startsWith(c)) || FORA_DO_MENU.includes(caminho) || [...TRABALHO, ...RECURSOS].some((i) => i.rota === caminho);
 
-function Item({ nome, rota, Icone }: { nome: string; rota: string; Icone: typeof Plus }) {
+// Entre 768 e 1199 px o menu vira só ícones, e o nome aparece numa dica.
+const SO_NA_LARGA = "max-[1199px]:sr-only";
+
+function Item({ nome, rota, Icone }: Destino) {
   return (
-    <NavLink className="item" to={rota} aria-label={nome} data-dica={nome}>
-      <Icone size={20} strokeWidth={1.75} aria-hidden="true" />
-    </NavLink>
+    <Dica texto={nome} className="min-[1200px]:hidden">
+      <NavLink className="item-menu max-[1199px]:justify-center" to={rota}>
+        <Icone size={18} strokeWidth={1.75} aria-hidden="true" />
+        <span className={SO_NA_LARGA}>{nome}</span>
+      </NavLink>
+    </Dica>
   );
 }
 
-// Casca de altura fixa: menu e barra do topo parados, só o conteúdo rola.
+const Grupo = ({ nome, itens }: { nome: string; itens: Destino[] }) => (
+  <nav aria-label={nome} className="space-y-0.5">
+    <p className={`mb-1 px-2.5 text-[11px] font-semibold tracking-wider uppercase ${SO_NA_LARGA}`}>{nome}</p>
+    {itens.map((i) => <Item key={i.rota} {...i} />)}
+  </nav>
+);
+
+// Casca de altura fixa: menu parado, só o conteúdo rola. O editor usa a tela inteira.
 export function Casca({ usuario, children }: { usuario: AuthUser; children: ReactNode }) {
-  const noEditor = useLocation().pathname.startsWith("/editor/");
+  const { pathname } = useLocation();
+  const navegar = useNavigate();
+  const noEditor = pathname.startsWith("/editor/");
+  const email = emailDe(usuario);
+  const conta: ItemDeMenu[] = [
+    { nome: "Configurações", Icone: Settings, aoEscolher: () => navegar(routes.ConfiguracoesRoute.build({ params: { secao: "perfil" } })) },
+    ...(VERSAO_ABERTA ? [] : [{ nome: "Plano", Icone: Star, aoEscolher: () => navegar(routes.ConfiguracoesRoute.build({ params: { secao: "plano" } })) }]),
+    { nome: "Sair", Icone: LogOut, aoEscolher: () => void logout() },
+  ];
+
+  // Atalho "C": criar de qualquer tela, menos no editor e enquanto se digita.
+  useEffect(() => {
+    if (noEditor) return;
+    const atalho = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "c" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable], [role=dialog], [role=menu]")) return;
+      navegar(routes.CriarRoute.to);
+    };
+    addEventListener("keydown", atalho);
+    return () => removeEventListener("keydown", atalho);
+  }, [noEditor, navegar]);
+
   return (
     <div className="flex h-dvh overflow-hidden">
       <a href="#conteudo" className="btn btn-primaria sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50">Ir para o conteúdo</a>
-      <aside className="hidden py-4 pl-4 md:flex">
-        <div className="trilho">
-          <nav aria-label="Principal" className="flex flex-col items-center gap-2">
-            <img src="/marca-cazatech.png" alt="CazaTech Studio" width={30} className="mb-3" />
-            {MENU.map((i) => <Item key={i.rota} {...i} />)}
-          </nav>
-          <nav aria-label="Conta" className="flex flex-col items-center gap-2">
-            {RODAPE.map((i) => <Item key={i.rota} {...i} />)}
-          </nav>
-        </div>
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 px-3 pt-3 md:px-4 md:pt-4">
-        <header className="cartao flex flex-none items-center gap-3 !px-4 !py-2.5">
-          <img src="/marca-cazatech.png" alt="" width={26} className="md:hidden" />
-          <p className="text-titulo flex-1 truncate text-sm font-bold">CazaTech Studio</p>
-          {!VERSAO_ABERTA && <Link to={routes.PlanoRoute.to} className="etiqueta hidden sm:inline-flex">Teste grátis</Link>}
-          {!noEditor && (
-            <Link to={routes.CriarRoute.to} className="btn btn-primaria"><Plus size={16} aria-hidden="true" />Novo<span className="-ml-1 hidden sm:inline">carrossel</span></Link>
-          )}
-          <Link to={routes.ContaRoute.to} aria-label="Sua conta" className="bg-titulo flex size-9 flex-none items-center justify-center rounded-full text-sm font-bold text-white">
-            {emailDe(usuario).charAt(0).toUpperCase()}
-          </Link>
-        </header>
-        <main id="conteudo" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto pb-24 outline-none md:pb-4">{children}</main>
-      </div>
-      <nav className="barra-celular border-borda fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 rounded-full border bg-white p-1.5 shadow-lg md:hidden" aria-label="Principal">
-        {[...MENU, ...RODAPE].filter((i) => i.celular).map(({ nome, rota, Icone }) => (
-          <NavLink key={rota} to={rota}>
-            <Icone size={20} strokeWidth={1.75} aria-hidden="true" />
-            {nome === "Minha marca" ? "Marca" : nome}
+      {!noEditor && (
+        <aside className="bg-cartao border-borda hidden w-16 flex-none flex-col gap-5 overflow-y-auto border-r p-3 md:flex min-[1200px]:w-58">
+          <NavLink to={routes.InicioRoute.to} className="flex items-center gap-2.5 px-1 py-1 max-[1199px]:justify-center" aria-label="CazaTech Studio, início">
+            <img src="/marca-cazatech.png" alt="" width={28} />
+            <span className={`text-titulo text-sm font-semibold ${SO_NA_LARGA}`}>CazaTech Studio</span>
           </NavLink>
-        ))}
-      </nav>
+          <Dica texto="Criar carrossel (C)" className="min-[1200px]:hidden">
+            <NavLink to={routes.CriarRoute.to} className="btn btn-primaria max-[1199px]:!px-0">
+              <Plus size={18} aria-hidden="true" />
+              <span className={SO_NA_LARGA}>Criar carrossel</span>
+            </NavLink>
+          </Dica>
+          <Grupo nome="Trabalho" itens={TRABALHO} />
+          <Grupo nome="Recursos" itens={RECURSOS} />
+          <div className="border-borda mt-auto border-t pt-3">
+            <Menu itens={conta} titulo={email} lado="top">
+              <button type="button" className="item-menu max-[1199px]:justify-center" aria-label="Sua conta">
+                <span className="bg-selecao-fundo text-selecao-texto flex size-7 flex-none items-center justify-center rounded-full text-xs font-semibold">{email.charAt(0).toUpperCase()}</span>
+                <span className={`min-w-0 flex-1 truncate ${SO_NA_LARGA}`}>{email}</span>
+                <ChevronsUpDown size={14} aria-hidden="true" className="flex-none max-[1199px]:hidden" />
+              </button>
+            </Menu>
+          </div>
+        </aside>
+      )}
+      <main id="conteudo" tabIndex={-1} className={`min-h-0 min-w-0 flex-1 overflow-y-auto outline-none ${noEditor ? "" : "px-4 pt-4 pb-24 md:px-6 md:pt-5 md:pb-6"}`}>{children}</main>
+      {!noEditor && (
+        <nav className="barra-celular border-borda bg-cartao fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 rounded-2xl border p-1.5 shadow-lg md:hidden" aria-label="Principal">
+          {[TRABALHO[0], TRABALHO[1], { nome: "Criar", rota: routes.CriarRoute.to, Icone: Plus }, TRABALHO[2]].map(({ nome, rota, Icone }) => (
+            <NavLink key={rota} to={rota} className={nome === "Criar" ? "text-selecao-texto" : ""}>
+              <Icone size={20} strokeWidth={nome === "Criar" ? 2.5 : 1.75} aria-hidden="true" />
+              {nome}
+            </NavLink>
+          ))}
+          <Menu lado="top" itens={[...[TRABALHO[3], ...RECURSOS].map((i) => ({ nome: i.nome, Icone: i.Icone, aoEscolher: () => navegar(i.rota) })), ...conta]}>
+            <button type="button">
+              <Ellipsis size={20} aria-hidden="true" />
+              Mais
+            </button>
+          </Menu>
+        </nav>
+      )}
     </div>
   );
 }
