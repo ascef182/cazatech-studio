@@ -1,5 +1,6 @@
 import { Copy, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { type Carousel } from "wasp/entities";
 import { apagarCarrossel, criarCarrossel, listarCarrosseis, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
@@ -13,7 +14,7 @@ import { notificar } from "../ui";
 
 export const NOMES_DE_STATUS: Record<string, string> = { rascunho: "Rascunho", pronto: "Pronto", postado: "Publicado" };
 
-export function CartaoCarrossel({ carrossel: c, marca, imagens, comAcoes }: { carrossel: Carousel; marca: DadosDaMarca; imagens: Imagens; comAcoes?: boolean }) {
+export function CartaoCarrossel({ carrossel: c, marca, imagens, comAcoes, detalhe }: { carrossel: Carousel; marca: DadosDaMarca; imagens: Imagens; comAcoes?: boolean; detalhe?: string }) {
   const [confirmar, setConfirmar] = useState(false);
   const [aviso, setAviso] = useState("");
   const slides = c.slides as unknown as Slide[];
@@ -49,6 +50,7 @@ export function CartaoCarrossel({ carrossel: c, marca, imagens, comAcoes }: { ca
         <Tela slide={slides[0]} marca={marca} formato={c.format as Formato} indice={0} total={slides.length} imagens={imagens} className="shadow-suave max-h-full max-w-full rounded-md" />
       </Link>
       <h3 className="mt-3 truncate text-sm">{c.title}</h3>
+      {detalhe && <p className="truncate text-xs">{detalhe}</p>}
       {incompleta && <p className="text-titulo mt-1 text-xs font-bold">Geração incompleta. Abra para continuar.</p>}
       <div className="mt-1.5 flex items-center justify-between gap-2">
         <span className={`etiqueta etiqueta-${c.status}`}>{NOMES_DE_STATUS[c.status]}</span>
@@ -79,7 +81,9 @@ const FILTROS = [["", "Todos"], ["rascunho", "Rascunhos"], ["pronto", "Prontos"]
 export function CarrosseisPage() {
   const { marcas, marcaDe, ...marca } = useMarcas();
   const lista = useQuery(listarCarrosseis);
-  const [filtro, setFiltro] = useState("");
+  // O filtro fica no endereço, para os números do Início abrirem a lista já filtrada.
+  const [busca, setBusca] = useSearchParams();
+  const filtro = busca.get("situacao") ?? "";
   const imagens = useImagens([...ondeSaoUsadas(lista.data ?? [], marcas).keys()]);
   if (lista.error || marca.error) return <Erro />;
   if (lista.isLoading || marca.isLoading) return <Esqueleto />;
@@ -92,7 +96,7 @@ export function CarrosseisPage() {
       filtros={
         <div className="segmentado" role="group" aria-label="Filtrar por situação">
           {FILTROS.map(([valor, nome]) => (
-            <button key={nome} type="button" aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}>{nome}</button>
+            <button key={nome} type="button" aria-pressed={filtro === valor} onClick={() => setBusca(valor ? { situacao: valor } : {}, { replace: true })}>{nome}</button>
           ))}
         </div>
       }

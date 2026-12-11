@@ -14,8 +14,12 @@ export function CriarPage() {
   const { ativa, isLoading, error } = useMarcas();
   const navegar = useNavigate();
   // A mesma galeria serve às duas entradas; "Criar carrossel" traz também a IA.
-  const criando = useLocation().pathname === routes.CriarRoute.to;
-  const [grupo, setGrupo] = useState("criadores");
+  const { pathname, state } = useLocation();
+  const criando = pathname === routes.CriarRoute.to;
+  // O Início manda o assunto digitado ou o grupo do modelo em destaque.
+  const chegada = state as { assunto?: string; grupo?: string } | null;
+  const assunto = criando ? (chegada?.assunto ?? "") : "";
+  const [grupo, setGrupo] = useState(chegada?.grupo ?? "criadores");
   const [paletas, setPaletas] = useState<Record<string, number>>({});
   const imagens = useImagens([ativa?.logoId]);
   const [ocupado, setOcupado] = useState(false);
@@ -32,7 +36,9 @@ export function CriarPage() {
     setOcupado(true);
     setAviso("");
     try {
-      const c = await criarCarrossel({ brandId: ativa.id, title: modelo.nome, format: "retrato", status: "rascunho", date: null, caption: "", slides: await comporSlides(slidesDe(modelo), "retrato", ativa) });
+      // O assunto digitado vira o título da capa.
+      const slides = slidesDe(modelo).map((s, i) => (i === 0 && assunto ? { ...s, titulo: assunto.slice(0, 140) } : s));
+      const c = await criarCarrossel({ brandId: ativa.id, title: assunto.slice(0, 80) || modelo.nome, format: "retrato", status: "rascunho", date: null, caption: "", slides: await comporSlides(slides, "retrato", ativa) });
       navegar(routes.EditorRoute.build({ params: { id: c.id } }));
     } catch {
       setAviso("Não foi possível criar. Tente de novo.");
@@ -52,7 +58,8 @@ export function CriarPage() {
       }
     >
       {aviso && <p className="text-erro text-sm" role="alert">{aviso}</p>}
-      {criando && <CriarComIa brandId={ativa?.id} />}
+      {assunto && <p className="text-titulo text-sm" role="status">Ao usar um modelo, a capa recebe o título “{assunto.slice(0, 140)}”.</p>}
+      {criando && <CriarComIa brandId={ativa?.id} temaInicial={assunto} />}
       <div className="grid gap-4 xl:grid-cols-2">
         {modelos.map((m) => {
           const slides = slidesDe(m);

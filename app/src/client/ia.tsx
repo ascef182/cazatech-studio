@@ -97,10 +97,10 @@ export async function ilustrar(slide: Slide, pedir: (recorte: boolean) => Promis
   return { ...slide, camadas: camadas.map((c) => (c === alvo ? foto : c)) };
 }
 
-export function CriarComIa({ brandId }: { brandId?: string }) {
+export function CriarComIa({ brandId, temaInicial = "" }: { brandId?: string; temaInicial?: string }) {
   const chave = useQuery(getIa);
   const navegar = useNavigate();
-  const [tema, setTema] = useState("");
+  const [tema, setTema] = useState(temaInicial);
   const [nomeDoEstilo, setNomeDoEstilo] = useState(ESTILOS[0].nome);
   const [comFotos, setComFotos] = useState(true);
   const [andamento, setAndamento] = useState("");
