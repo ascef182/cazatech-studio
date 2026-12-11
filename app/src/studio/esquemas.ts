@@ -109,6 +109,8 @@ export const idsSchema = z.strictObject({ ids: z.array(id).max(24) });
 export const limpezaSchema = z.strictObject({ ids: z.array(id).min(1).max(500) });
 export const porIdSchema = z.strictObject({ id });
 
+// Renomear e mudar a situação pela lista, sem reenviar os slides.
+export const fichaSchema = z.strictObject({ id, title: campos.title.optional(), status: campos.status.optional() });
 export const moverSchema = z.strictObject({ id, date: z.iso.date().nullable() });
 export const gerarMesSchema = z.strictObject({
   brandId: id,

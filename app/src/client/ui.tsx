@@ -1,5 +1,5 @@
 // Componentes no padrão shadcn: o código fica no projeto, a acessibilidade vem do Radix.
-import { Dialog, DropdownMenu, Slider, Switch, Tabs, Toast, Tooltip } from "radix-ui";
+import { ContextMenu, Dialog, DropdownMenu, Slider, Switch, Tabs, Toast, Tooltip } from "radix-ui";
 import { X } from "lucide-react";
 import { useSyncExternalStore, type ReactNode } from "react";
 
@@ -70,12 +70,13 @@ export function Janela({ aberta, aoMudar, titulo, descricao, children }: { abert
 
 export type ItemDeMenu = { nome: string; Icone?: typeof X; aoEscolher: () => void; desligado?: boolean };
 
-export function Menu({ itens, titulo, lado = "bottom", children }: { itens: ItemDeMenu[]; titulo?: string; lado?: "top" | "bottom"; children: ReactNode }) {
+// `aoFechar` permite não devolver o foco ao botão quando a escolha abre um campo.
+export function Menu({ itens, titulo, lado = "bottom", aoFechar, children }: { itens: ItemDeMenu[]; titulo?: string; lado?: "top" | "bottom"; aoFechar?: (e: Event) => void; children: ReactNode }) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content side={lado} align="end" sideOffset={6} className="cartao text-texto z-50 min-w-52 !p-1 shadow-xl">
+        <DropdownMenu.Content side={lado} align="end" sideOffset={6} onCloseAutoFocus={aoFechar} className="cartao text-texto z-50 min-w-52 !p-1 shadow-xl">
           {titulo && <DropdownMenu.Label className="truncate px-2.5 py-1.5 text-xs">{titulo}</DropdownMenu.Label>}
           {itens.map(({ nome, Icone, aoEscolher, desligado }) => (
             <DropdownMenu.Item key={nome} className="item-menu" disabled={desligado} onSelect={aoEscolher}>
@@ -86,6 +87,25 @@ export function Menu({ itens, titulo, lado = "bottom", children }: { itens: Item
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
+  );
+}
+
+/** As mesmas opções no botão direito. */
+export function MenuDeContexto({ itens, aoFechar, children }: { itens: ItemDeMenu[]; aoFechar?: (e: Event) => void; children: ReactNode }) {
+  return (
+    <ContextMenu.Root>
+      <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content onCloseAutoFocus={aoFechar} className="cartao text-texto z-50 min-w-52 !p-1 shadow-xl">
+          {itens.map(({ nome, Icone, aoEscolher, desligado }) => (
+            <ContextMenu.Item key={nome} className="item-menu" disabled={desligado} onSelect={aoEscolher}>
+              {Icone && <Icone size={16} strokeWidth={1.75} aria-hidden="true" />}
+              {nome}
+            </ContextMenu.Item>
+          ))}
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
   );
 }
 

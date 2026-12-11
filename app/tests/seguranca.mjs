@@ -99,6 +99,16 @@ await teste("outro usuário não vê, não muda e não apaga (IDOR / outro tenan
   assert.equal((await op("obter-carrossel", { id: carrosselA.id }, a.sessao)).dados.json.title, "Segredo da Ana");
 });
 
+await teste("renomear e mudar situação: só o dono, só esses campos", async () => {
+  assert.equal((await op("editar-ficha", { id: carrosselA.id, title: "invadido" }, b.sessao)).status, 404);
+  assert.equal((await op("editar-ficha", { id: carrosselA.id, status: "agendado" }, a.sessao)).status, 400);
+  assert.equal((await op("editar-ficha", { id: carrosselA.id, title: " " }, a.sessao)).status, 400);
+  assert.equal((await op("editar-ficha", { id: carrosselA.id, slides: [] }, a.sessao)).status, 400);
+  assert.equal((await op("editar-ficha", { id: carrosselA.id, status: "pronto" }, a.sessao)).status, 200);
+  const depois = (await op("obter-carrossel", { id: carrosselA.id }, a.sessao)).dados.json;
+  assert.deepEqual([depois.title, depois.status, depois.slides.length], ["Segredo da Ana", "pronto", carrosselA.slides.length]);
+});
+
 await teste("o servidor recusa userId enviado pelo navegador", async () => {
   assert.equal((await op("salvar-marca", { ...marca, userId: "outro" }, b.sessao)).status, 400);
   assert.equal((await op("salvar-marca", { ...marca, id: marcaA.id }, b.sessao)).status, 400);

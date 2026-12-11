@@ -10,6 +10,7 @@ import {
   type ObterImagens,
   type AtualizarCarrossel,
   type CriarCarrossel,
+  type EditarFicha,
   type GerarMes,
   type GetMinhaMarca,
   type ListarCarrosseis,
@@ -21,7 +22,7 @@ import {
 } from "wasp/server/operations";
 import type * as z from "zod";
 import { exigirUsuario, naoEncontrado, validar } from "./dono";
-import { edicaoCarrosselSchema, edicaoDeMarcaSchema, gerarMesSchema, idsSchema, limpezaSchema, imagemSchema, marcaSchema, moverSchema, novoCarrosselSchema, porIdSchema } from "./esquemas";
+import { edicaoCarrosselSchema, edicaoDeMarcaSchema, fichaSchema, gerarMesSchema, idsSchema, limpezaSchema, imagemSchema, marcaSchema, moverSchema, novoCarrosselSchema, porIdSchema } from "./esquemas";
 import { MAXIMO_DE_BYTES_DA_IMAGEM, MAXIMO_DE_BYTES_NA_CONTA, MAXIMO_DE_IMAGENS } from "./opcoes";
 import { ondeSaoUsadas, podeApagar } from "./uso";
 
@@ -100,6 +101,13 @@ export const atualizarCarrossel: AtualizarCarrossel<EdicaoCarrossel, void> = asy
   const { id, date, ...data } = validar(edicaoCarrosselSchema, args);
   if (data.brandId && !(await context.entities.Brand.findFirst({ where: { id: data.brandId, userId }, select: { id: true } }))) naoEncontrado();
   const { count } = await context.entities.Carousel.updateMany({ where: { id, userId }, data: { ...data, date: paraData(date) } });
+  if (!count) naoEncontrado();
+};
+
+export const editarFicha: EditarFicha<z.infer<typeof fichaSchema>, void> = async (args, context) => {
+  const userId = exigirUsuario(context);
+  const { id, ...data } = validar(fichaSchema, args);
+  const { count } = await context.entities.Carousel.updateMany({ where: { id, userId }, data });
   if (!count) naoEncontrado();
 };
 
