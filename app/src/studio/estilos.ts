@@ -196,11 +196,13 @@ export function aplicarEstilo(slides: Slide[], estilo: Estilo, paleta?: Paleta):
     return {
       ...molde,
       ...(comFundo ? { fundo: "imagem" as const, imagem: atual.imagem, veu: atual.veu, focoDoFundo: atual.focoDoFundo, corFundo: undefined } : {}),
+      chave: atual.chave,
       chamada: atual.chamada,
       titulo: atual.titulo,
       sub: atual.sub,
       cta: atual.cta,
-      layout: molde.layout === "numero" && !atual.chamada ? "base" : molde.layout,
+      // O layout de número só serve para "01", "1.": uma frase ali viraria letra gigante.
+      layout: molde.layout === "numero" && !/^\S{1,4}$/.test(atual.chamada.trim()) ? "base" : molde.layout,
       rodape: molde.rodape?.mostrar === false ? molde.rodape : atual.rodape,
       gigante: molde.gigante && { ...molde.gigante, texto: palavraForte(atual.titulo).slice(0, 30) },
       camadas: [...enfeites, ...fotos.slice(usadas)].slice(0, MAXIMO_DE_CAMADAS),

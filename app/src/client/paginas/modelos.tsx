@@ -1,34 +1,36 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { criarCarrossel, getMinhaMarca, useQuery } from "wasp/client/operations";
+import { criarCarrossel } from "wasp/client/operations";
 import { routes } from "wasp/client/router";
+import { comporSlides } from "../../studio/compor";
 import { ESTILOS, type Estilo } from "../../studio/estilos";
 import { NICHOS, slidesDoModelo, TIPOS, type Modelo } from "../../studio/modelos";
 import { CriarComIa } from "../ia";
 import { useImagens } from "../imagens";
+import { useMarcas } from "../marcas";
 import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Tela } from "../pecas";
 
 export function CriarPage() {
-  const marca = useQuery(getMinhaMarca);
+  const { ativa, isLoading, error } = useMarcas();
   const navegar = useNavigate();
   const [grupo, setGrupo] = useState("criadores");
   const [paletas, setPaletas] = useState<Record<string, number>>({});
-  const { imagens } = useImagens();
+  const imagens = useImagens([ativa?.logoId]);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState("");
   // Os estilos são montados uma vez por paleta; os demais saem dos textos.
   const prontos = useMemo(() => new Map(ESTILOS.map((e) => [e.nome, (e.paletas.length ? e.paletas : [undefined]).map((p) => e.montar(p))])), []);
   const slidesDe = (m: Modelo) => prontos.get(m.nome)?.[paletas[m.nome] ?? 0] ?? slidesDoModelo(m);
-  if (marca.error) return <Erro />;
-  if (marca.isLoading) return <Esqueleto />;
+  if (error) return <Erro />;
+  if (isLoading) return <Esqueleto />;
   const modelos = ESTILOS.some((e) => e.grupo === grupo) ? ESTILOS.filter((e) => e.grupo === grupo) : grupo === "tipos" ? TIPOS : NICHOS.find((n) => n.id === grupo)!.modelos;
 
   async function usar(modelo: Modelo) {
-    if (!marca.data) return navegar(routes.MarcaRoute.to);
+    if (!ativa) return navegar(routes.MarcaRoute.to);
     setOcupado(true);
     setAviso("");
     try {
-      const c = await criarCarrossel({ brandId: marca.data.id, title: modelo.nome, format: "retrato", status: "rascunho", date: null, caption: "", slides: slidesDe(modelo) });
+      const c = await criarCarrossel({ brandId: ativa.id, title: modelo.nome, format: "retrato", status: "rascunho", date: null, caption: "", slides: await comporSlides(slidesDe(modelo), "retrato", ativa) });
       navegar(routes.EditorRoute.build({ params: { id: c.id } }));
     } catch {
       setAviso("Não foi possível criar. Tente de novo.");
@@ -39,7 +41,7 @@ export function CriarPage() {
   return (
     <Pagina
       titulo="Modelos"
-      resumo={marca.data ? "Já com o nome e a cor da sua marca." : "Antes de usar um modelo, vamos pedir o nome e a cor da sua marca."}
+      resumo={ativa ? `Já com o nome e a cor da marca ${ativa.name}.` : "Antes de usar um modelo, vamos pedir o nome e a cor da sua marca."}
       acoes={
         <div className="segmentado max-w-full overflow-x-auto" role="group" aria-label="Grupo de modelos">
           {[{ id: "criadores", nome: "Criadores" }, { id: "nichos", nome: "Clínica e imóveis" }, { id: "estilo", nome: "Estilos" }, { id: "impacto", nome: "Alto impacto" }, { id: "tipos", nome: "Por tipo" }, ...NICHOS].map((n) => <button key={n.id} type="button" aria-pressed={n.id === grupo} onClick={() => setGrupo(n.id)}>{n.nome}</button>)}
@@ -47,7 +49,7 @@ export function CriarPage() {
       }
     >
       {aviso && <p className="text-erro text-sm" role="alert">{aviso}</p>}
-      <CriarComIa brandId={marca.data?.id} marca={marca.data?.name} />
+      <CriarComIa brandId={ativa?.id} />
       <div className="grid gap-4 xl:grid-cols-2">
         {modelos.map((m) => {
           const slides = slidesDe(m);
@@ -55,7 +57,7 @@ export function CriarPage() {
             <article key={m.nome} className="cartao min-w-0">
               <div className="bg-superficie flex gap-3 overflow-x-auto rounded-xl p-3" tabIndex={0} role="region" aria-label={`Slides de ${m.nome}`}>
                 {slides.map((s, i) => (
-                  <Tela key={i} slide={s} marca={marca.data ?? MARCA_DE_EXEMPLO} formato="retrato" indice={i} total={slides.length} imagens={imagens} largura={300} className="shadow-suave w-36 flex-none rounded-md" />
+                  <Tela key={i} slide={s} marca={ativa ?? MARCA_DE_EXEMPLO} formato="retrato" indice={i} total={slides.length} imagens={imagens} largura={300} className="shadow-suave w-36 flex-none rounded-md" />
                 ))}
               </div>
               <div className="mt-4 flex items-center justify-between gap-3">

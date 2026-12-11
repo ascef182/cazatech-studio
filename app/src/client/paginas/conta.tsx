@@ -3,6 +3,7 @@ import { logout } from "wasp/client/auth";
 import { Link, routes } from "wasp/client/router";
 import { VERSAO_ABERTA } from "../../studio/opcoes";
 import { emailDe } from "../Casca";
+import { Armazenamento } from "../armazenamento";
 import { ConfigurarIa } from "../ia";
 import { Pagina, Vazio } from "../pecas";
 
@@ -25,6 +26,7 @@ export function ContaPage({ user }: { user: AuthUser }) {
         </div>
       </div>
       <ConfigurarIa />
+      <Armazenamento />
     </Pagina>
   );
 }

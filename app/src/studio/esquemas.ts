@@ -46,6 +46,7 @@ const base = {
   sombraDura: z.boolean().optional(),
   adesivo: z.boolean().optional(),
   travada: z.boolean().optional(),
+  textoSobre: entre(0, 100).optional(),
 };
 const camadaSchema = z.discriminatedUnion("tipo", [
   z.strictObject({ ...base, tipo: z.literal("texto"), texto: texto(280), fonte, tamanho: entre(12, 320), peso: z.union([z.literal(300), z.literal(500), z.literal(700)]), cor: corOuMarca, alinhar: z.enum(["left", "center", "right"]), caixa: corOuMarca.optional() }),
@@ -57,7 +58,8 @@ const camadaSchema = z.discriminatedUnion("tipo", [
 
 const ajuste = z.strictObject({ x: entre(-2160, 2160), y: entre(-3840, 3840), escala: entre(40, 250).optional() }).optional();
 
-const slideSchema = z.strictObject({
+export const slideSchema = z.strictObject({
+  chave: id.optional(),
   ajustes: z.strictObject({ chamada: ajuste, titulo: ajuste, sub: ajuste, cta: ajuste }).optional(),
   chamada: texto(60),
   titulo: texto(140),
@@ -70,6 +72,7 @@ const slideSchema = z.strictObject({
   veu: entre(0, 90).optional(),
   sombraTexto: z.boolean().optional(),
   fonteTitulo: fonte.optional(),
+  escalaTitulo: entre(60, 100).optional(),
   corTexto: cor.optional(),
   rodape: z.strictObject({ mostrar: z.boolean(), texto: texto(60) }).optional(),
   camadas: z.array(camadaSchema).max(MAXIMO_DE_CAMADAS).optional(),
@@ -99,7 +102,11 @@ const campos = {
 };
 
 export const novoCarrosselSchema = z.strictObject({ brandId: id, ...campos });
-export const edicaoCarrosselSchema = z.strictObject({ id, ...campos });
+// `brandId` é opcional: quem não manda continua com a marca que o carrossel já tinha.
+export const edicaoCarrosselSchema = z.strictObject({ id, brandId: id.optional(), ...campos });
+export const edicaoDeMarcaSchema = marcaSchema.extend({ id });
+export const idsSchema = z.strictObject({ ids: z.array(id).max(24) });
+export const limpezaSchema = z.strictObject({ ids: z.array(id).min(1).max(500) });
 export const porIdSchema = z.strictObject({ id });
 
 export const moverSchema = z.strictObject({ id, date: z.iso.date().nullable() });

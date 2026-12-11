@@ -1,6 +1,10 @@
 import { HttpError, env } from "wasp/server";
-import { type ApagarChaveIa, type GerarCarrosselIa, type GerarImagemIa, type GetIa, type SalvarChaveIa } from "wasp/server/operations";
+import { type ApagarChaveIa, type CancelarGeracao, type ConcluirSlideDaGeracao, type GerarCarrosselIa, type GerarImagemDoSlide, type GerarImagemIa, type GetIa, type IniciarGeracao, type PlanejarGeracao, type SalvarChaveIa } from "wasp/server/operations";
 import type { PrismaClient } from "@prisma/client";
+import { slideSchema, id as uuid } from "../esquemas";
+import { type Slide } from "../opcoes";
+import { BRUTA } from "../operations";
+import { criarGeracao, type Geracao, planejar, registrar, reservar } from "./geracao";
 import * as z from "zod";
 import { exigirUsuario, naoEncontrado, validar } from "../dono";
 import { type CarrosselDaIA, FORMATO_DA_RESPOSTA, INSTRUCOES, pedidoDaFoto, pedidoDoCarrossel, respostaSchema } from "./carrossel";
@@ -70,12 +74,11 @@ async function chaveDe(userId: string, chaves: PrismaClient["chaveIA"]) {
   }
 }
 
-export const gerarCarrosselIa: GerarCarrosselIa<z.infer<typeof carrosselSchema>, CarrosselDaIA> = async (args, context) => {
-  const userId = exigirUsuario(context);
-  const { tema, quantos } = validar(carrosselSchema, args);
-  const marca = await context.entities.Brand.findFirst({ where: { userId }, orderBy: { createdAt: "asc" } });
-  if (!marca) throw new HttpError(400, "Defina a sua marca primeiro.");
-  const { provedor, chave, modeloTexto } = await chaveDe(userId, context.entities.ChaveIA);
+type Contexto = { entities: { Brand: PrismaClient["brand"]; ChaveIA: PrismaClient["chaveIA"] } };
+type Marca = { name: string; area: string; tone: string };
+
+async function escreverRoteiro(userId: string, tema: string, quantos: number, marca: Marca, chaves: Contexto["entities"]["ChaveIA"]): Promise<CarrosselDaIA> {
+  const { provedor, chave, modeloTexto } = await chaveDe(userId, chaves);
   const inicio = Date.now();
   const bruto = await pedirTexto(provedor, chave, {
     modelo: modeloTexto || SOBRE_O_PROVEDOR[provedor].texto,
@@ -87,6 +90,127 @@ export const gerarCarrosselIa: GerarCarrosselIa<z.infer<typeof carrosselSchema>,
   const resposta = respostaSchema.safeParse(bruto);
   if (!resposta.success) throw new HttpError(502, "A IA respondeu fora do formato. Tente de novo.");
   return { ...resposta.data, slides: resposta.data.slides.slice(0, quantos) };
+}
+
+export const gerarCarrosselIa: GerarCarrosselIa<z.infer<typeof carrosselSchema>, CarrosselDaIA> = async (args, context) => {
+  const userId = exigirUsuario(context);
+  const { tema, quantos } = validar(carrosselSchema, args);
+  const marca = await context.entities.Brand.findFirst({ where: { userId }, orderBy: { createdAt: "asc" } });
+  if (!marca) throw new HttpError(400, "Defina a sua marca primeiro.");
+  return escreverRoteiro(userId, tema, quantos, marca, context.entities.ChaveIA);
+};
+
+// Pedidos de texto em andamento: um duplo clique não cobra duas vezes.
+const escrevendo = new Set<string>();
+const inicioSchema = z.strictObject({ ...carrosselSchema.shape, pedidoId: uuid, brandId: uuid, visual: z.string().trim().min(1).max(60), comFotos: z.boolean() });
+
+export const iniciarGeracao: IniciarGeracao<z.infer<typeof inicioSchema>, { id: string }> = async (args, context) => {
+  const userId = exigirUsuario(context);
+  const { pedidoId, brandId, tema, quantos, visual, comFotos } = validar(inicioSchema, args);
+  // O mesmo pedido repetido devolve o rascunho que já existe.
+  const existente = await context.entities.Carousel.findUnique({ where: { id: pedidoId }, select: { userId: true } });
+  if (existente) return existente.userId === userId ? { id: pedidoId } : naoEncontrado();
+  const marca = await context.entities.Brand.findFirst({ where: { id: brandId, userId } });
+  if (!marca) naoEncontrado();
+  if ((await context.entities.Carousel.count({ where: { userId } })) >= 500) throw new HttpError(403, "Limite de carrosséis atingido.");
+  if (escrevendo.has(pedidoId)) throw new HttpError(409, "Este carrossel já está sendo escrito.");
+  escrevendo.add(pedidoId);
+  try {
+    const resposta = await escreverRoteiro(userId, tema, quantos, marca, context.entities.ChaveIA);
+    // O rascunho nasce aqui, no servidor: fechar a aba depois deste pedido não perde o texto.
+    const slides = resposta.slides.map(({ chamada, titulo, sub, cta }) => ({ chamada, titulo, sub, cta, fundo: "liso", layout: "base" }));
+    const roteiro = resposta.slides.map(({ foto, objeto, destaque, titulo }) => ({ foto: foto || titulo, objeto, destaque }));
+    const geracao = criarGeracao({ tema, visual, quantos, comFotos }, roteiro, Date.now());
+    await context.entities.Carousel.create({ data: { id: pedidoId, userId, brandId, title: resposta.nome || "Carrossel com IA", caption: resposta.legenda, slides, geracao } });
+    return { id: pedidoId };
+  } finally {
+    escrevendo.delete(pedidoId);
+  }
+};
+
+type Carrosseis = PrismaClient["carousel"];
+
+async function minhaGeracao(carrosseis: Carrosseis, id: string, userId: string) {
+  const carrossel = await carrosseis.findFirst({ where: { id, userId } });
+  if (!carrossel?.geracao) naoEncontrado();
+  return { carrossel, geracao: carrossel.geracao as unknown as Geracao };
+}
+
+const planoSchema = z.strictObject({ id: uuid, slides: z.array(slideSchema).min(1).max(12) });
+
+export const planejarGeracao: PlanejarGeracao<z.infer<typeof planoSchema>, void> = async (args, context) => {
+  const userId = exigirUsuario(context);
+  const { id, slides } = validar(planoSchema, args);
+  const { geracao } = await minhaGeracao(context.entities.Carousel, id, userId);
+  // Já planejada (outra aba chegou antes): não mexe.
+  if (geracao.estado !== "roteiro") return;
+  const chaves = slides.map((s) => s.chave).filter((c): c is string => !!c);
+  if (chaves.length !== slides.length) throw new HttpError(400, "Dados inválidos.");
+  await context.entities.Carousel.updateMany({ where: { id, userId }, data: { slides, geracao: planejar(geracao, chaves, Date.now()) } });
+};
+
+const doSlideSchema = z.strictObject({ id: uuid, chave: uuid, recorte: z.boolean() });
+
+export const gerarImagemDoSlide: GerarImagemDoSlide<z.infer<typeof doSlideSchema>, { dataUrl: string }> = async (args, context) => {
+  const userId = exigirUsuario(context);
+  const { id, chave, recorte } = validar(doSlideSchema, args);
+  const { carrossel, geracao } = await minhaGeracao(context.entities.Carousel, id, userId);
+  const reserva = reservar(geracao, chave, Date.now());
+  if (reserva.acao === "esperar") throw new HttpError(409, "Esta imagem ainda está sendo criada. Aguarde um pouco e continue.");
+  if (reserva.acao === "desistir") throw new HttpError(409, "Não há imagem a criar para este slide.");
+  if (reserva.acao === "usar") {
+    const guardada = await context.entities.Image.findFirst({ where: { id: reserva.imagem, userId } });
+    if (guardada) return { dataUrl: `data:image/${guardada.mime};base64,${Buffer.from(guardada.data).toString("base64")}` };
+    throw new HttpError(409, "A imagem guardada sumiu. Cancele a geração e crie a foto pelo editor.");
+  }
+  const posicao = geracao.itens.findIndex((i) => i.chave === chave);
+  // Só uma aba ganha a reserva: a gravação exige que nada tenha mudado desde a leitura.
+  const { count } = await context.entities.Carousel.updateMany({ where: { id, userId, updatedAt: carrossel.updatedAt }, data: { geracao: reserva.geracao } });
+  if (!count) throw new HttpError(409, "O carrossel mudou agora há pouco. Tente de novo.");
+  const anotar = async (registro: Parameters<typeof registrar>[2]) => {
+    const atual = await minhaGeracao(context.entities.Carousel, id, userId);
+    await context.entities.Carousel.updateMany({ where: { id, userId }, data: { geracao: registrar(atual.geracao, chave, registro, Date.now()) } });
+  };
+  try {
+    const { provedor, chave: segredoDoProvedor, modeloImagem } = await chaveDe(userId, context.entities.ChaveIA);
+    const dataUrl = await pedirImagem(provedor, segredoDoProvedor, {
+      modelo: modeloImagem || SOBRE_O_PROVEDOR[provedor].imagem,
+      descricao: pedidoDaFoto(geracao.roteiro[posicao]?.foto || geracao.briefing.tema, recorte),
+      proporcao: PROPORCOES.retrato,
+    }).catch((e) => explicar(e, provedor));
+    // Guarda antes de responder: se a aba fechar agora, a imagem paga não se perde.
+    const [cabecalho, base64] = dataUrl.split(",");
+    const data = Buffer.from(base64, "base64");
+    if (data.length > 12_000_000) throw new HttpError(502, "A imagem veio grande demais.");
+    const imagem = await context.entities.Image.create({ data: { userId, kind: BRUTA, mime: cabecalho.slice("data:image/".length, -";base64".length), data, tamanho: data.length }, select: { id: true } });
+    await anotar({ estado: "gerada", imagem: imagem.id });
+    return { dataUrl };
+  } catch (erro) {
+    await anotar({ estado: "falhou", erro: erro instanceof HttpError ? erro.message : "Não foi possível criar a imagem." });
+    throw erro;
+  }
+};
+
+const conclusaoSchema = z.strictObject({ id: uuid, chave: uuid, slide: slideSchema.optional(), erro: z.string().trim().max(300).optional() });
+
+export const concluirSlideDaGeracao: ConcluirSlideDaGeracao<z.infer<typeof conclusaoSchema>, void> = async (args, context) => {
+  const userId = exigirUsuario(context);
+  const { id, chave, slide, erro } = validar(conclusaoSchema, args);
+  const { carrossel, geracao } = await minhaGeracao(context.entities.Carousel, id, userId);
+  const slides = (carrossel.slides as unknown as Slide[]).map((s) => (slide && s.chave === chave ? slide : s));
+  const bruta = geracao.itens.find((i) => i.chave === chave)?.imagem;
+  const registro = slide ? { estado: "feita" as const, imagem: undefined } : { estado: "falhou" as const, erro: erro || "Não foi possível usar a imagem." };
+  await context.entities.Carousel.updateMany({ where: { id, userId }, data: { slides, geracao: registrar(geracao, chave, registro, Date.now()) } });
+  if (slide && bruta) await context.entities.Image.deleteMany({ where: { id: bruta, userId, kind: BRUTA } });
+};
+
+export const cancelarGeracao: CancelarGeracao<{ id: string }, void> = async (args, context) => {
+  const userId = exigirUsuario(context);
+  const { id } = validar(z.strictObject({ id: uuid }), args);
+  const { geracao } = await minhaGeracao(context.entities.Carousel, id, userId);
+  const brutas = geracao.itens.flatMap((i) => (i.imagem ? [i.imagem] : []));
+  await context.entities.Carousel.updateMany({ where: { id, userId }, data: { geracao: { ...geracao, estado: "cancelada", itens: geracao.itens.map((i) => ({ ...i, imagem: undefined })), atualizacao: Date.now() } } });
+  if (brutas.length) await context.entities.Image.deleteMany({ where: { id: { in: brutas }, userId, kind: BRUTA } });
 };
 
 export const gerarImagemIa: GerarImagemIa<z.infer<typeof imagemSchema>, { dataUrl: string }> = async (args, context) => {

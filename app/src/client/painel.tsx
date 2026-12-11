@@ -1,7 +1,6 @@
 // Abas do editor: conteúdo, estilo e camadas livres.
 import { ArrowDown, ArrowUp, Box, Circle, ImagePlus, Square, Trash2, Type, UserRound } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { apagarImagem } from "wasp/client/operations";
 import { ELEMENTOS, type Acabamento, type Elemento } from "../studio/elementos";
 import { fotoPronta } from "../studio/fotos";
 import { type ImagemSalva } from "../studio/operations";
@@ -132,7 +131,7 @@ export function AbaEstilo({ slide, marca, fotos, mudar, aoErrar, aplicarATodos, 
           <div className="flex flex-wrap gap-2">
             <Enviar rotulo="Enviar imagem" kind="fundo" aoErrar={aoErrar} aoEnviar={(nova) => mudar({ fundo: "imagem", imagem: nova.id })} />
             {fotos.some((i) => i.id === slide.imagem) && (
-              <button type="button" className="btn btn-texto" onClick={() => apagarImagem({ id: slide.imagem! }).catch(() => aoErrar("Não foi possível apagar a imagem."))}>Apagar imagem</button>
+              <button type="button" className="btn btn-texto" onClick={() => mudar({ fundo: "liso", imagem: undefined })}>Tirar do fundo</button>
             )}
           </div>
         </div>

@@ -1,26 +1,41 @@
 import { useEffect, useState } from "react";
-import { listarImagens, salvarImagem, useQuery } from "wasp/client/operations";
+import { obterImagens, salvarImagem } from "wasp/client/operations";
 import { MAXIMO_DE_BYTES_DA_IMAGEM, type Imagens } from "../studio/opcoes";
 
-// Imagens da própria pessoa, já decodificadas para desenhar no canvas.
-export function useImagens() {
-  const { data } = useQuery(listarImagens);
+// Cada imagem é baixada uma vez por sessão e só quando alguma tela vai mostrá-la.
+const guardadas = new Map<string, HTMLImageElement>();
+const POR_PEDIDO = 24;
+
+/** Imagens da própria pessoa, já decodificadas para desenhar no canvas. */
+export function useImagens(ids: (string | null | undefined)[]) {
+  const pedidas = [...new Set(ids.filter((id): id is string => !!id && !id.startsWith("exemplo:")))].sort();
+  const chave = pedidas.join(",");
   const [imagens, setImagens] = useState<Imagens>(new Map());
   useEffect(() => {
     let vivo = true;
-    Promise.all(
-      (data ?? []).map(async (i) => {
-        const img = new Image();
-        img.src = i.dataUrl;
-        await img.decode().catch(() => {});
-        return [i.id, img] as const;
-      }),
-    ).then((pares) => vivo && setImagens(new Map(pares)));
+    const faltam = pedidas.filter((id) => !guardadas.has(id));
+    const lotes = Array.from({ length: Math.ceil(faltam.length / POR_PEDIDO) }, (_, i) => faltam.slice(i * POR_PEDIDO, (i + 1) * POR_PEDIDO));
+    const entregar = () => vivo && setImagens(new Map(pedidas.flatMap((id) => (guardadas.has(id) ? [[id, guardadas.get(id)!] as const] : []))));
+    entregar();
+    (async () => {
+      for (const lote of lotes) {
+        const dados = await obterImagens({ ids: lote }).catch(() => []);
+        await Promise.all(
+          dados.map(async (i) => {
+            const img = new Image();
+            img.src = i.dataUrl;
+            await img.decode().catch(() => {});
+            guardadas.set(i.id, img);
+          }),
+        );
+        entregar();
+      }
+    })();
     return () => {
       vivo = false;
     };
-  }, [data]);
-  return { lista: data ?? [], imagens };
+  }, [chave]);
+  return imagens;
 }
 
 // Redesenha o arquivo antes de enviar: sai um PNG ou JPEG limpo, sem scripts nem metadados.

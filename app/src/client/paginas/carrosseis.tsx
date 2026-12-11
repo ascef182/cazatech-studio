@@ -1,11 +1,14 @@
 import { Copy, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { type Carousel } from "wasp/entities";
-import { apagarCarrossel, criarCarrossel, getMinhaMarca, listarCarrosseis, useQuery } from "wasp/client/operations";
+import { apagarCarrossel, criarCarrossel, listarCarrosseis, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
 import { type DadosDaMarca, type Formato, type Imagens, type Slide } from "../../studio/opcoes";
 import { useImagens } from "../imagens";
-import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Tela, Vazio } from "../pecas";
+import { useMarcas } from "../marcas";
+import { type Geracao } from "../../studio/ia/geracao";
+import { ondeSaoUsadas } from "../../studio/uso";
+import { Erro, Esqueleto, Pagina, Tela, Vazio } from "../pecas";
 
 export const NOMES_DE_STATUS: Record<string, string> = { rascunho: "Rascunho", pronto: "Pronto", postado: "Postado" };
 
@@ -13,6 +16,8 @@ export function CartaoCarrossel({ carrossel: c, marca, imagens, comAcoes }: { ca
   const [confirmar, setConfirmar] = useState(false);
   const [aviso, setAviso] = useState("");
   const slides = c.slides as unknown as Slide[];
+  const geracao = (c.geracao as unknown as Geracao | null)?.estado;
+  const incompleta = geracao && geracao !== "concluida" && geracao !== "cancelada";
 
   async function tentar(acao: () => Promise<unknown>) {
     setAviso("");
@@ -41,6 +46,7 @@ export function CartaoCarrossel({ carrossel: c, marca, imagens, comAcoes }: { ca
         <Tela slide={slides[0]} marca={marca} formato={c.format as Formato} indice={0} total={slides.length} imagens={imagens} className="shadow-suave max-h-full max-w-full rounded-md" />
       </Link>
       <h3 className="mt-3 truncate text-sm">{c.title}</h3>
+      {incompleta && <p className="text-titulo mt-1 text-xs font-bold">Geração incompleta. Abra para continuar.</p>}
       <div className="mt-1.5 flex items-center justify-between gap-2">
         <span className={`etiqueta etiqueta-${c.status}`}>{NOMES_DE_STATUS[c.status]}</span>
         <span className="text-xs">{slides.length} slides</span>
@@ -68,10 +74,10 @@ export function CartaoCarrossel({ carrossel: c, marca, imagens, comAcoes }: { ca
 const FILTROS = [["", "Todos"], ["rascunho", "Rascunhos"], ["pronto", "Prontos"], ["postado", "Postados"]];
 
 export function CarrosseisPage() {
-  const marca = useQuery(getMinhaMarca);
+  const { marcas, marcaDe, ...marca } = useMarcas();
   const lista = useQuery(listarCarrosseis);
   const [filtro, setFiltro] = useState("");
-  const { imagens } = useImagens();
+  const imagens = useImagens([...ondeSaoUsadas(lista.data ?? [], marcas).keys()]);
   if (lista.error || marca.error) return <Erro />;
   if (lista.isLoading || marca.isLoading) return <Esqueleto />;
   const visiveis = (lista.data ?? []).filter((c) => !filtro || c.status === filtro);
@@ -90,7 +96,7 @@ export function CarrosseisPage() {
     >
       {visiveis.length ? (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
-          {visiveis.map((c) => <CartaoCarrossel key={c.id} carrossel={c} marca={marca.data ?? MARCA_DE_EXEMPLO} imagens={imagens} comAcoes />)}
+          {visiveis.map((c) => <CartaoCarrossel key={c.id} carrossel={c} marca={marcaDe(c.brandId)} imagens={imagens} comAcoes />)}
         </div>
       ) : (
         <Vazio titulo={filtro ? "Nada nesta situação" : "Nenhum carrossel ainda"} texto={filtro ? "Troque o filtro para ver os outros." : "Comece por um modelo pronto."}>

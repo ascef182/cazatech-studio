@@ -8,7 +8,7 @@ Gerador de carrosséis para Instagram e LinkedIn, em português. Escolha o ramo,
 
 ## O que já dá para fazer
 
-- **Minha marca:** nome, @, cor, fonte e logo, aplicados a todos os carrosséis.
+- **Várias marcas:** nome, @, cor, fonte e logo de cada cliente; cada carrossel usa a sua.
 - **Para criadores de conteúdo:** Manchete, Colagem criador, Bastidor e Social, com fotos de exemplo para trocar pela sua, notificações, selo, telas e texturas.
 - **Para clínicas e imobiliárias:** modelos prontos com arcos, ficha do imóvel e pautas do ramo.
 - **Estilos:** Editorial, Brutalismo, Colagem retrô e Minimalista premium, com 7 slides e 2 paletas cada. Dá para trocar o estilo de um carrossel pronto sem perder os textos.
@@ -115,6 +115,9 @@ app/
   src/client/           telas
   src/server/           limites de pedidos e CORS
   tests/seguranca.mjs   ataques automatizados contra o servidor local
+  tests/composicao.mjs  texto coberto, fora da área ou pequeno demais
+  tests/geracao.mjs     andamento da criação com IA
+  tests/uso.mjs         onde cada imagem é usada
 ```
 
 ### Decisões que guiam o projeto

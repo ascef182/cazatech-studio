@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { type Brand } from "wasp/entities";
-import { getMinhaMarca, salvarMarca, useQuery } from "wasp/client/operations";
+import { atualizarMarca, criarMarca, salvarMarca } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
 import { slidesDoModelo } from "../../studio/modelos";
 import { FONTES, NOMES_DE_FONTE } from "../../studio/opcoes";
 import { enviarImagem, useImagens } from "../imagens";
+import { escolherMarca, useMarcas } from "../marcas";
 import { Erro, Esqueleto, Pagina, Tela } from "../pecas";
 
 const CORES = ["#DB2777", "#6C3CFF", "#0F766E", "#C2410C", "#1D4ED8"];
@@ -15,13 +16,36 @@ const EXEMPLO = slidesDoModelo({ slides: [
 ] });
 
 export function MarcaPage() {
-  const { data, isLoading, error } = useQuery(getMinhaMarca);
+  const { marcas, ativa, isLoading, error } = useMarcas();
+  const [nova, setNova] = useState(false);
   if (error) return <Erro />;
   if (isLoading) return <Esqueleto />;
-  return <Formulario marca={data ?? null} />;
+  const atual = nova ? null : ativa;
+  return (
+    <Formulario
+      key={atual?.id ?? "nova"}
+      marca={atual}
+      primeira={!marcas.length}
+      aoCriar={(id) => {
+        escolherMarca(id);
+        setNova(false);
+      }}
+      seletor={
+        !!marcas.length && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="segmentado max-w-full overflow-x-auto" role="group" aria-label="Marca ativa">
+              {marcas.map((m) => <button key={m.id} type="button" aria-pressed={!nova && m.id === ativa?.id} onClick={() => { escolherMarca(m.id); setNova(false); }}>{m.name}</button>)}
+              {nova && <button type="button" aria-pressed>Nova marca</button>}
+            </div>
+            {!nova && <button type="button" className="btn btn-secundaria" onClick={() => setNova(true)}>Nova marca</button>}
+          </div>
+        )
+      }
+    />
+  );
 }
 
-function Formulario({ marca }: { marca: Brand | null }) {
+function Formulario({ marca, primeira, seletor, aoCriar }: { marca: Brand | null; primeira: boolean; seletor: ReactNode; aoCriar: (id: string) => void }) {
   const [dados, setDados] = useState({
     name: marca?.name ?? "",
     handle: marca?.handle ?? "",
@@ -32,7 +56,7 @@ function Formulario({ marca }: { marca: Brand | null }) {
     font: (marca?.font ?? "moderna") as keyof typeof FONTES,
     logoId: marca?.logoId ?? null,
   });
-  const { imagens } = useImagens();
+  const imagens = useImagens([dados.logoId]);
   const [aviso, setAviso] = useState("");
   const mudar = (parte: Partial<typeof dados>) => {
     setDados({ ...dados, ...parte });
@@ -42,7 +66,8 @@ function Formulario({ marca }: { marca: Brand | null }) {
   async function salvar(e: FormEvent) {
     e.preventDefault();
     try {
-      await salvarMarca(dados);
+      if (marca) await atualizarMarca({ id: marca.id, ...dados });
+      else aoCriar((await (primeira ? salvarMarca : criarMarca)(dados)).id);
       setAviso("Marca salva.");
     } catch {
       setAviso("Não foi possível salvar. Confira os campos.");
@@ -63,7 +88,7 @@ function Formulario({ marca }: { marca: Brand | null }) {
   }
 
   return (
-    <Pagina titulo="Minha marca" resumo="Vale para todos os seus carrosséis.">
+    <Pagina titulo="Minhas marcas" resumo="A marca escolhida vale para o que você criar. Cada carrossel continua com a sua." acoes={seletor}>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <form onSubmit={salvar} className="cartao space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">

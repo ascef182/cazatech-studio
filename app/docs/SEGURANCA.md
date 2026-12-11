@@ -20,7 +20,7 @@ Ninguém garante zero vulnerabilidade. Este arquivo registra o que está protegi
 
 - Envio de imagem: só PNG, JPEG ou WebP, conferidos pelos primeiros bytes; SVG, HTML disfarçado e arquivos grandes são recusados.
 - Imagem é privada: outro usuário não lista, não apaga e não usa como logo. Não existe endereço público de imagem.
-- Só a rota de envio aceita corpo maior (1,3 MB), com limite de 40 envios a cada 15 minutos por IP e 24 imagens guardadas por conta.
+- Só a rota de envio aceita corpo maior (1,3 MB), com limite de 120 envios a cada 15 minutos por IP e 150 MB de imagens por conta.
 
 - Calendário: outro usuário não move post nem gera posts na marca alheia; no máximo 31 por vez.
 - Camadas do editor: só os tipos, cores, fontes e tamanhos previstos; endereços externos são recusados. Criar, salvar e gerar mês aceitam até 300 KB.
@@ -36,7 +36,14 @@ Ninguém garante zero vulnerabilidade. Este arquivo registra o que está protegi
 - Roda num worker no navegador; a foto não é enviada a serviços externos. O modelo e o WebAssembly são servidos pelo próprio site.
 - A política ganhou `'wasm-unsafe-eval'` em `script-src` (libera WebAssembly, não libera `eval` de JavaScript) e `worker-src 'self'`.
 - Fotos de exemplo são aceitas só por nome de uma lista fechada; o servidor recusa endereços.
-- O limite subiu de 24 para 60 imagens por conta (até cerca de 54 MB por conta numa versão hospedada).
+
+## Geração com IA, marcas e imagens (11/12/2026)
+
+- Rascunho, andamento e imagens de uma geração pertencem à conta; outra conta recebe 404 em todas as operações, inclusive ao reusar o número de um pedido.
+- A imagem recebida do provedor é guardada antes de responder (até 12 MB, fora da biblioteca) e apagada quando o slide fica pronto. Repetir um pedido não gera nova cobrança.
+- Criar e gerar imagens entram no limite de 60 pedidos de IA a cada 15 minutos.
+- Foto usada em algum carrossel não é apagada; a limpeza em lote é decidida pelo servidor e poupa envios dos últimos 10 minutos.
+- Até 50 marcas por conta; trocar a marca de um carrossel confere o dono das duas.
 
 ## Regras para código novo
 - Toda operação começa com `exigirUsuario` e filtra por `userId` (`src/studio/dono.ts`).

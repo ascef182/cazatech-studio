@@ -37,7 +37,10 @@ export const NOMES_DE_FONTE: Record<keyof typeof FONTES, string> = {
   assinatura: "Assinatura",
 };
 export const MAXIMO_DE_CAMADAS = 12;
-export const MAXIMO_DE_IMAGENS = 60;
+// O que enche a conta é o espaço, não a quantidade (em média, 140 KB por imagem).
+export const MAXIMO_DE_BYTES_NA_CONTA = 150_000_000;
+// Trava contra laço ou abuso.
+export const MAXIMO_DE_IMAGENS = 2000;
 export const MAXIMO_DE_BYTES_DA_IMAGEM = 900_000;
 export const FORMATOS = {
   retrato: { nome: "4:5", altura: 1350, topo: 90, base: 90 },
@@ -49,6 +52,8 @@ export const FORMATOS = {
 export type Formato = keyof typeof FORMATOS;
 export type Slide = {
   ajustes?: Partial<Record<TextoDoSlide, Ajuste>>;
+  // Identidade do slide enquanto a IA ainda está entregando as imagens.
+  chave?: string;
   chamada: string;
   titulo: string;
   sub: string;
@@ -59,6 +64,8 @@ export type Slide = {
   veu?: number;
   sombraTexto?: boolean;
   fonteTitulo?: Fonte;
+  // Tamanho do título em %, para a composição dar espaço à imagem. Sem isto, 100.
+  escalaTitulo?: number;
   corTexto?: string;
   rodape?: { mostrar: boolean; texto: string };
   camadas?: Camada[];
@@ -110,6 +117,8 @@ type Base = {
   adesivo?: boolean;
   // Travada: não anda nem é apagada sem destravar.
   travada?: boolean;
+  // De cima para baixo, quanto (%) o texto do modelo não deve cobrir. Sem isto, a camada inteira.
+  textoSobre?: number;
 };
 
 // Textos do modelo que a pessoa pode arrastar. `x` e `y` são o deslocamento; `escala` em %.

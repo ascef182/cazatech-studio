@@ -1,18 +1,23 @@
 import { ArrowLeft, ArrowRight, Copy, Download, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useParams } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useParams } from "react-router";
 import { type Carousel } from "wasp/entities";
-import { atualizarCarrossel, getMinhaMarca, obterCarrossel, useQuery } from "wasp/client/operations";
+import { atualizarCarrossel, listarImagens, obterCarrossel, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
+import { AVISOS, comporSlides, problemasDoSlide } from "../../studio/compor";
+import { carregarFontes } from "../../studio/desenho";
 import { adaptarAoFormato } from "../../studio/estilos";
 import { baixarPdf, baixarSlide, baixarZip } from "../../studio/exportar";
 import { MAXIMO_DE_CAMADAS, FORMATOS, VERSAO_ABERTA, type Camada, type DadosDaMarca, type Formato, type Slide, type TextoDoSlide } from "../../studio/opcoes";
 import { TrocarEstilo } from "../estilo";
+import { AndamentoDaGeracao } from "../geracao";
 import { enviarImagem, useImagens } from "../imagens";
+import { useMarcas } from "../marcas";
+import { ondeSaoUsadas } from "../../studio/uso";
 import { removerFundo } from "../recorte";
 import { Palco } from "../palco";
 import { AbaCamadas, AbaEstilo, AbaTexto } from "../painel";
-import { Esqueleto, MARCA_DE_EXEMPLO, Tela, Vazio } from "../pecas";
+import { Esqueleto, Tela, Vazio } from "../pecas";
 import { Abas } from "../ui";
 import { NOMES_DE_STATUS } from "./carrosseis";
 
@@ -22,8 +27,8 @@ export function EditorPage() {
   const { id = "" } = useParams();
   // Sempre a versão do servidor: abrir com cópia antiga em memória gravaria por cima.
   const carrossel = useQuery(obterCarrossel, { id }, { refetchOnMount: "always" });
-  const marca = useQuery(getMinhaMarca);
-  if (!carrossel.isFetchedAfterMount || marca.isLoading) return <Esqueleto />;
+  const marcas = useMarcas();
+  if (!carrossel.isFetchedAfterMount || marcas.isLoading) return <Esqueleto />;
   if (!carrossel.data) {
     return (
       <Vazio titulo="Carrossel não encontrado" texto="Ele pode ter sido excluído.">
@@ -31,7 +36,7 @@ export function EditorPage() {
       </Vazio>
     );
   }
-  return <Editor key={carrossel.data.id} inicial={carrossel.data} marca={marca.data ?? MARCA_DE_EXEMPLO} />;
+  return <Editor key={carrossel.data.id} inicial={carrossel.data} />;
 }
 
 // Salva sozinho, um pedido por vez: o último estado sempre vence.
@@ -87,7 +92,13 @@ function useHistorico(inicial: Slide[]) {
   return { slides: h.agora, mudar, desfazer, refazer, temAntes: !!h.antes.length, temDepois: !!h.depois.length };
 }
 
-function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) {
+function Editor({ inicial }: { inicial: Carousel }) {
+  const { marcas, marcaDe } = useMarcas();
+  const [brandId, setBrandId] = useState(inicial.brandId);
+  const marca: DadosDaMarca = marcaDe(brandId);
+  const chegada = useLocation().state as { gerar?: boolean } | null;
+  // A versão mais recente do carrossel, com o andamento da geração.
+  const atualizado = useQuery(obterCarrossel, { id: inicial.id });
   const [titulo, setTitulo] = useState(inicial.title);
   const [formato, setFormato] = useState(inicial.format as Formato);
   const [status, setStatus] = useState(inicial.status);
@@ -104,10 +115,15 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
   const [aba, setAba] = useState("texto");
   const ativo = Math.min(ativoPedido, slides.length - 1);
   const slide = slides[ativo];
-  const { lista, imagens } = useImagens();
+  const biblioteca = useQuery(listarImagens);
+  const recentes = (biblioteca.data ?? []).filter((i) => i.kind !== "logo").slice(0, 24);
+  const imagens = useImagens([...ondeSaoUsadas([{ title: "", slides }], [marca as DadosDaMarca]).keys(), ...recentes.map((i) => i.id)]);
+  const agora = useRef(slides);
+  agora.current = slides;
 
   const estado = useSalvarSozinho({
     id: inicial.id,
+    brandId,
     title: titulo.trim() || "Sem título",
     format: formato,
     status: status as "rascunho" | "pronto" | "postado",
@@ -140,7 +156,8 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
     ir(ativo + 1);
   }
   function duplicar() {
-    mudarSlides((s) => s.toSpliced(ativo + 1, 0, structuredClone(s[ativo])));
+    // A cópia não herda a identidade usada pela geração com IA.
+    mudarSlides((s) => s.toSpliced(ativo + 1, 0, { ...structuredClone(s[ativo]), chave: undefined }));
     ir(ativo + 1);
   }
   function remover() {
@@ -206,6 +223,17 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
   }
 
   const pedido = { slides, marca, formato, nome: titulo, imagens };
+  // Os avisos medem o texto com as fontes carregadas; antes disso a conta sairia errada.
+  const [comFontes, setComFontes] = useState(false);
+  useEffect(() => {
+    carregarFontes().then(() => setComFontes(true));
+  }, []);
+  const problemas = useMemo(() => (comFontes ? slides.map((s, i) => problemasDoSlide(s, formato, marca, i, slides.length)) : []), [comFontes, slides, formato, marca]);
+  const comProblema = problemas.flatMap((p, i) => (p.length ? [i + 1] : []));
+  async function organizar() {
+    const [novo] = await comporSlides([slide], formato, marca);
+    mudar(novo);
+  }
   async function baixar(fn: () => Promise<unknown>) {
     setBaixando(true);
     setErro("");
@@ -217,7 +245,7 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
     setBaixando(false);
   }
   const opcoes = { marca, formato, imagens, total: slides.length };
-  const fotos = lista.filter((i) => i.kind !== "logo");
+  const fotos = recentes.flatMap((i) => (imagens.has(i.id) ? [{ id: i.id, kind: i.kind, dataUrl: imagens.get(i.id)!.src }] : []));
 
   return (
     <div className="flex flex-col gap-4 lg:h-full">
@@ -235,8 +263,15 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
           {baixando ? "Gerando…" : formato === "linkedin" ? "Baixar PDF" : "Baixar imagens"}
         </button>
       </div>
+      <AndamentoDaGeracao carrossel={atualizado.data ?? inicial} marca={marca} slides={() => agora.current} aplicar={mudarSlides} recarregar={atualizado.refetch} comecarJa={!!chegada?.gerar && (inicial.geracao as { estado?: string } | null)?.estado === "roteiro"} />
       {erro && <p className="text-erro text-sm" role="alert">{erro}</p>}
       {preparando && <p className="text-titulo text-sm font-medium" role="status" data-preparando>{preparando}</p>}
+
+      {!!comProblema.length && (
+        <p className="text-xs" role="status">
+          Confira antes de baixar: {comProblema.length === 1 ? "o slide" : "os slides"} {comProblema.join(", ")} {comProblema.length === 1 ? "tem" : "têm"} aviso de leitura.
+        </p>
+      )}
 
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <section className="cartao flex min-h-0 min-w-0 flex-col gap-3 !p-3" aria-label="Pré-visualização">
@@ -263,6 +298,13 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
               <button type="button" className="btn btn-texto btn-icone" aria-label="Remover slide" disabled={slides.length === 1} onClick={remover}><Trash2 size={16} aria-hidden="true" /></button>
             </div>
           </div>
+          {!!problemas[ativo]?.length && (
+            <div className="border-borda bg-superficie space-y-2 rounded-xl border p-3" role="alert" aria-label="Avisos de leitura">
+              <ul className="text-titulo space-y-1 text-xs">{problemas[ativo].map((p) => <li key={p.tipo}>{AVISOS[p.tipo]}</li>)}</ul>
+              <button type="button" className="btn btn-secundaria w-full" onClick={organizar}>Organizar este slide</button>
+              <p className="text-xs">Move imagens e objetos; o texto não é alterado. Dá para desfazer.</p>
+            </div>
+          )}
           <Abas
             ativa={aba}
             aoMudar={setAba}
@@ -275,6 +317,14 @@ function Editor({ inicial, marca }: { inicial: Carousel; marca: DadosDaMarca }) 
                 nome: "Post",
                 conteudo: (
                   <>
+                    {marcas.length > 1 && (
+                      <label className="block">
+                        <span className="rotulo">Marca</span>
+                        <select className="campo" value={brandId} onChange={(e) => setBrandId(e.target.value)}>
+                          {marcas.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                        </select>
+                      </label>
+                    )}
                     <label className="block"><span className="rotulo">Data de publicação</span><input type="date" className="campo" value={data} onChange={(e) => setData(e.target.value)} /></label>
                     <label className="block">
                       <span className="rotulo">Situação</span>

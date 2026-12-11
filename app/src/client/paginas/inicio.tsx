@@ -1,26 +1,28 @@
 import { Check } from "lucide-react";
-import { getMinhaMarca, listarCarrosseis, useQuery } from "wasp/client/operations";
+import { listarCarrosseis, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
-import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Vazio } from "../pecas";
+import { Erro, Esqueleto, Pagina, Vazio } from "../pecas";
 import { useImagens } from "../imagens";
+import { useMarcas } from "../marcas";
+import { ondeSaoUsadas } from "../../studio/uso";
 import { CartaoCarrossel } from "./carrosseis";
 
 export function InicioPage() {
-  const marca = useQuery(getMinhaMarca);
+  const { marcas, ativa, marcaDe, ...marca } = useMarcas();
   const lista = useQuery(listarCarrosseis);
-  const { imagens } = useImagens();
+  const imagens = useImagens([...ondeSaoUsadas((lista.data ?? []).slice(0, 8), marcas).keys()]);
   if (marca.error || lista.error) return <Erro />;
   if (marca.isLoading || lista.isLoading) return <Esqueleto />;
   const carrosseis = lista.data ?? [];
   const contar = (status: string) => carrosseis.filter((c) => c.status === status).length;
   const passos = [
-    { feito: !!marca.data, texto: "Definir sua marca", rota: routes.MarcaRoute.to },
+    { feito: !!ativa, texto: "Definir sua marca", rota: routes.MarcaRoute.to },
     { feito: carrosseis.length > 0, texto: "Escolher um modelo", rota: routes.CriarRoute.to },
     { feito: contar("pronto") + contar("postado") > 0, texto: "Marcar um carrossel como pronto", rota: routes.CarrosseisRoute.to },
   ];
 
   return (
-    <Pagina titulo={<>Olá{marca.data && <span className="text-texto font-normal">, {marca.data.name}</span>}</>} resumo="Seu conteúdo em um só lugar.">
+    <Pagina titulo={<>Olá{ativa && <span className="text-texto font-normal">, {ativa.name}</span>}</>} resumo="Seu conteúdo em um só lugar.">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[["Carrosséis", carrosseis.length], ["Rascunhos", contar("rascunho")], ["Prontos para postar", contar("pronto")], ["Postados", contar("postado")]].map(([rotulo, valor]) => (
           <div key={rotulo} className="cartao">
@@ -34,7 +36,7 @@ export function InicioPage() {
           <h2 id="recentes" className="mb-3 text-base">Editados por último</h2>
           {carrosseis.length ? (
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-              {carrosseis.slice(0, 6).map((c) => <CartaoCarrossel key={c.id} carrossel={c} marca={marca.data ?? MARCA_DE_EXEMPLO} imagens={imagens} />)}
+              {carrosseis.slice(0, 6).map((c) => <CartaoCarrossel key={c.id} carrossel={c} marca={marcaDe(c.brandId)} imagens={imagens} />)}
             </div>
           ) : (
             <Vazio titulo="Nenhum carrossel ainda" texto="Escolha um modelo do seu ramo e troque os textos.">

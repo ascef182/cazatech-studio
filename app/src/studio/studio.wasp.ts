@@ -7,10 +7,11 @@ import { EditorPage } from "../client/paginas/editor" with { type: "ref" };
 import { MarcaPage } from "../client/paginas/marca" with { type: "ref" };
 import { CalendarioPage } from "../client/paginas/calendario" with { type: "ref" };
 import { PlanoPage, ContaPage } from "../client/paginas/conta" with { type: "ref" };
-import { getMinhaMarca, salvarMarca, listarCarrosseis, obterCarrossel, criarCarrossel, atualizarCarrossel, apagarCarrossel, listarImagens, salvarImagem, apagarImagem, moverCarrossel, gerarMes } from "./operations" with { type: "ref" };
+import { getMinhaMarca, salvarMarca, listarCarrosseis, obterCarrossel, criarCarrossel, atualizarCarrossel, apagarCarrossel, listarImagens, salvarImagem, apagarImagem, moverCarrossel, gerarMes, listarMarcas, criarMarca, atualizarMarca, obterImagens, apagarImagensSemUso } from "./operations" with { type: "ref" };
 
 const protegida = { authRequired: true };
 const marca = { entities: ["Brand", "Image"] };
+const biblioteca = { entities: ["Image", "Carousel", "Brand"] };
 const imagem = { entities: ["Image"] };
 const carrossel = { entities: ["Carousel", "Brand"] };
 
@@ -29,10 +30,16 @@ export const studioSpec: Spec = [
   query(obterCarrossel, carrossel),
   action(criarCarrossel, carrossel),
   action(atualizarCarrossel, carrossel),
-  action(apagarCarrossel, carrossel),
-  query(listarImagens, imagem),
+  action(apagarCarrossel, { entities: ["Carousel", "Brand", "Image"] }),
+  query(listarImagens, biblioteca),
+  query(obterImagens, imagem),
   action(salvarImagem, imagem),
-  action(apagarImagem, marca),
+  action(apagarImagem, biblioteca),
+  action(apagarImagensSemUso, biblioteca),
+  // Só a tabela de marcas: salvar uma imagem não precisa recarregar esta lista.
+  query(listarMarcas, { entities: ["Brand"] }),
+  action(criarMarca, marca),
+  action(atualizarMarca, marca),
   action(moverCarrossel, carrossel),
   action(gerarMes, carrossel),
 ];

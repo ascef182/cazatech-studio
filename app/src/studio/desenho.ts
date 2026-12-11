@@ -6,7 +6,8 @@ import { FONTES, FORMATOS, VERSAO_ABERTA, type Camada, type CamadaDeTexto, type 
 import { type Caixa } from "./ordem";
 
 // Onde cada texto do modelo ficou, para o editor deixar arrastar.
-export type Caixas = Partial<Record<TextoDoSlide | "gigante", Caixa>>;
+// `corpo` é o tamanho de letra que saiu, usado para avisar quando fica ilegível.
+export type Caixas = Partial<Record<TextoDoSlide | "gigante", Caixa & { corpo?: number }>>;
 
 export type Opcoes = { formato: Formato; marca: DadosDaMarca; indice: number; total: number; imagens?: Imagens; marcaDagua?: boolean };
 
@@ -680,7 +681,7 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
         ctx.scale(zoom, zoom);
         ctx.translate(-cx, -cy);
       }
-      if (b.chave) caixas[b.chave] = { x: cx + (ajuste?.x ?? 0) - (largo * zoom) / 2, y: cy + (ajuste?.y ?? 0) - (b.altura * zoom) / 2, w: largo * zoom, h: b.altura * zoom };
+      if (b.chave) caixas[b.chave] = { x: cx + (ajuste?.x ?? 0) - (largo * zoom) / 2, y: cy + (ajuste?.y ?? 0) - (b.altura * zoom) / 2, w: largo * zoom, h: b.altura * zoom, corpo: b.corpo * m.k * zoom };
       if (b.botao) {
         const w = Math.min(larguraTexto, ctx.measureText(b.texto).width + 80 * m.k);
         const px = area.centro ? (LARGURA - w) / 2 : MARGEM;
@@ -734,6 +735,9 @@ export function desenhar(canvas: HTMLCanvasElement, slide: Slide, opcoes: Opcoes
   if (slide.pesoTitulo) titulo.peso = slide.pesoTitulo;
   if (condensada) Object.assign(titulo, { corpo: corpo * 1.65, linha: corpo * 1.6, aperto: 0 });
   else if (slide.layout === "capa" || slide.layout === "topo") Object.assign(titulo, { corpo: corpo * 1.12, linha: corpo * 1.18 });
+  const reduz = (slide.escalaTitulo ?? 100) / 100;
+  titulo.corpo *= reduz;
+  titulo.linha *= reduz;
   const sub: Item = { chave: "sub", texto: slide.sub, peso: 300, corpo: 40, linha: 57, cor: tinta, alfa: 0.84 };
   const botao: Item = { chave: "cta", texto: slide.cta, peso: 700, corpo: 34, linha: 40, cor: tinta, botao: true };
   const areaTopo = f.topo + 120;

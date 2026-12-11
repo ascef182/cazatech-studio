@@ -37,12 +37,12 @@ const ehEnvioDeImagem = (url: string) => url.split("?")[0] === "/operations/salv
 const jsonPadrao = express.json();
 const jsonDeImagem = express.json({ limit: "1300kb" });
 // Um carrossel cheio de camadas, ou um mês inteiro, passa de 100 KB.
-const ehCarrossel = (url: string) => /^\/operations\/(criar-carrossel|atualizar-carrossel|gerar-mes)$/.test(url.split("?")[0]);
+const ehCarrossel = (url: string) => /^\/operations\/(criar-carrossel|atualizar-carrossel|gerar-mes|planejar-geracao|concluir-slide-da-geracao)$/.test(url.split("?")[0]);
 const jsonDeCarrossel = express.json({ limit: "500kb" });
-const limiteDeEnvio = rateLimit({ ...comum, windowMs: QUINZE_MINUTOS, limit: 40, skip: (req) => !ehEnvioDeImagem(req.originalUrl) });
+const limiteDeEnvio = rateLimit({ ...comum, windowMs: QUINZE_MINUTOS, limit: 120, skip: (req) => !ehEnvioDeImagem(req.originalUrl) });
 
 // Cada geração custa dinheiro na conta da pessoa: segura um laço ou um abuso.
-const limiteDeIa = rateLimit({ ...comum, windowMs: QUINZE_MINUTOS, limit: 60, skip: (req) => !/^\/operations\/(gerar-carrossel-ia|gerar-imagem-ia|salvar-chave-ia)$/.test(req.originalUrl.split("?")[0]) });
+const limiteDeIa = rateLimit({ ...comum, windowMs: QUINZE_MINUTOS, limit: 60, skip: (req) => !/^\/operations\/(gerar-carrossel-ia|gerar-imagem-ia|salvar-chave-ia|iniciar-geracao|gerar-imagem-do-slide)$/.test(req.originalUrl.split("?")[0]) });
 
 export const configurarMiddleware: MiddlewareConfigFn = (middleware) => {
   // O Wasp libera qualquer origem em desenvolvimento; aqui vale só o endereço do app.

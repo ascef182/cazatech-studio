@@ -72,7 +72,7 @@ await teste("cadastro, confirmação obrigatória e login", async () => {
 if (!a || !b) process.exit(1);
 
 await teste("toda operação exige login", async () => {
-  for (const nome of ["get-minha-marca", "salvar-marca", "listar-carrosseis", "obter-carrossel", "criar-carrossel", "atualizar-carrossel", "apagar-carrossel", "listar-imagens", "salvar-imagem", "apagar-imagem", "mover-carrossel", "gerar-mes"]) {
+  for (const nome of ["get-minha-marca", "salvar-marca", "listar-carrosseis", "obter-carrossel", "criar-carrossel", "atualizar-carrossel", "apagar-carrossel", "listar-imagens", "salvar-imagem", "apagar-imagem", "mover-carrossel", "gerar-mes", "listar-marcas", "criar-marca", "atualizar-marca", "obter-imagens", "apagar-imagens-sem-uso", "iniciar-geracao", "planejar-geracao", "gerar-imagem-do-slide", "concluir-slide-da-geracao", "cancelar-geracao"]) {
     assert.equal((await op(nome, {})).status, 401, nome);
     assert.equal((await op(nome, {}, "sessao-inventada")).status, 401, `${nome} com sessão falsa`);
   }
@@ -218,6 +218,45 @@ await teste("imagem é privada: outro usuário não vê, não apaga e não usa c
   assert.equal((await op("salvar-marca", { ...marca, logoId: imagemA }, a.sessao)).status, 200);
   assert.equal((await op("apagar-imagem", { id: imagemA }, a.sessao)).status, 200);
   assert.equal((await op("get-minha-marca", null, a.sessao)).dados.json.logoId, null);
+});
+
+await teste("várias marcas: cada conta só enxerga e muda as suas", async () => {
+  const segunda = await op("criar-marca", { ...marca, name: "Cliente 2" }, a.sessao);
+  assert.equal(segunda.status, 200, segunda.texto);
+  assert.equal((await op("listar-marcas", null, a.sessao)).dados.json.length, 2);
+  assert.deepEqual((await op("listar-marcas", null, b.sessao)).dados.json, []);
+  assert.equal((await op("atualizar-marca", { ...marca, id: marcaA.id, name: "invadida" }, b.sessao)).status, 404);
+  const edicao = { id: carrosselA.id, title: "Segredo da Ana", format: "retrato", status: "rascunho", date: null, slides: [slide] };
+  assert.equal((await op("atualizar-carrossel", { ...edicao, brandId: segunda.dados.json.id }, a.sessao)).status, 200);
+  assert.equal((await op("obter-carrossel", { id: carrosselA.id }, a.sessao)).dados.json.brandId, segunda.dados.json.id);
+  const deB = (await op("salvar-marca", { ...marca, name: "Marca B" }, b.sessao)).dados.json;
+  assert.equal((await op("atualizar-carrossel", { ...edicao, brandId: deB.id }, a.sessao)).status, 404);
+});
+
+await teste("imagens: conteúdo é privado e foto em uso não é apagada", async () => {
+  const foto = (await op("salvar-imagem", { kind: "foto", dataUrl: PNG }, a.sessao)).dados.json.id;
+  assert.equal((await op("obter-imagens", { ids: [foto] }, a.sessao)).dados.json.length, 1);
+  assert.deepEqual((await op("obter-imagens", { ids: [foto] }, b.sessao)).dados.json, []);
+  const uso = { brandId: marcaA.id, title: "Usa a foto", format: "retrato", status: "rascunho", date: null, slides: [{ ...slide, fundo: "imagem", imagem: foto }] };
+  assert.equal((await op("criar-carrossel", uso, a.sessao)).status, 200);
+  const ficha = (await op("listar-imagens", null, a.sessao)).dados.json.find((i) => i.id === foto);
+  assert.deepEqual(ficha.usos, ["Usa a foto"]);
+  assert.equal(ficha.dataUrl, undefined, "a lista não leva o conteúdo");
+  assert.equal((await op("apagar-imagem", { id: foto }, a.sessao)).status, 409);
+  assert.equal((await op("apagar-imagens-sem-uso", { ids: [foto] }, a.sessao)).dados.json, 0);
+  assert.equal((await op("apagar-imagens-sem-uso", { ids: [foto] }, b.sessao)).dados.json, 0);
+});
+
+await teste("geração com IA: outra conta não lê, não continua e não cancela", async () => {
+  const pedido = { pedidoId: crypto.randomUUID(), brandId: marcaA.id, tema: "um tema", quantos: 5, visual: "x", comFotos: true };
+  assert.equal((await op("iniciar-geracao", pedido, b.sessao)).status, 404, "marca alheia");
+  assert.equal((await op("iniciar-geracao", { ...pedido, pedidoId: carrosselA.id }, b.sessao)).status, 404, "carrossel alheio");
+  assert.equal((await op("iniciar-geracao", { ...pedido, userId: "x" }, a.sessao)).status, 400);
+  const chave = crypto.randomUUID();
+  assert.equal((await op("planejar-geracao", { id: carrosselA.id, slides: [{ ...slide, chave }] }, b.sessao)).status, 404);
+  assert.equal((await op("gerar-imagem-do-slide", { id: carrosselA.id, chave, recorte: false }, b.sessao)).status, 404);
+  assert.equal((await op("concluir-slide-da-geracao", { id: carrosselA.id, chave, slide }, b.sessao)).status, 404);
+  assert.equal((await op("cancelar-geracao", { id: carrosselA.id }, b.sessao)).status, 404);
 });
 
 await teste("IA: exige sessão, chave bem formada e não vaza nada", async () => {

@@ -1,4 +1,5 @@
 // Janela para vestir o carrossel com outro estilo, mantendo textos e fotos.
+import { comporSlides } from "../studio/compor";
 import { adaptarAoFormato, aplicarEstilo, ESTILOS } from "../studio/estilos";
 import { type DadosDaMarca, type Formato, type Imagens, type Slide } from "../studio/opcoes";
 import { Tela } from "./pecas";
@@ -16,7 +17,7 @@ export function TrocarEstilo({ aberta, aoFechar, aoAplicar, slides, marca, forma
         <ul className="mt-4 grid grid-cols-3 gap-3">
           {opcoes.map((o) => (
             <li key={o.estilo.nome + (o.paleta?.nome ?? "")}>
-              <button type="button" className="border-borda hover:border-controle w-full rounded-lg border-2 p-1 text-left" onClick={() => { aoAplicar(vestir(o)); aoFechar(); }}>
+              <button type="button" className="border-borda hover:border-controle w-full rounded-lg border-2 p-1 text-left" onClick={() => { comporSlides(vestir(o), formato, marca).then(aoAplicar).finally(aoFechar); }}>
                 <Tela slide={vestir(o)[0]} marca={marca} formato={formato} imagens={imagens} indice={0} total={slides.length} largura={240} className="h-auto w-full rounded" />
                 <span className="text-titulo mt-1 block text-xs font-medium">{o.estilo.nome}{o.paleta ? `, ${o.paleta.nome.toLowerCase()}` : ""}</span>
               </button>

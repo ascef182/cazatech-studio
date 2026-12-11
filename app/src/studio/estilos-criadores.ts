@@ -13,14 +13,16 @@ const manchete = criar(
     const palavra = (texto: string, y = 27) => ({ texto, contorno: false, fonte: "condensada" as const, y, cor: "marca" });
     const apoio = () => forma("degrade", 0, 760, 1080, 590, { cor: p.claro });
     const inverso = { corFundo: p.escuro, corTexto: p.claro };
+    // O título cobre o tronco, nunca o rosto.
+    const pessoa = (...[nome, x, y, w, h]: Parameters<typeof recorte>) => recorte(nome, x, y, w, h, { textoSobre: 45 });
     return montar(
       [
-        { titulo: "Não é sobre postar. É sobre *decidir*.", layout: "base", gigante: palavra("CONTEÚDO"), camadas: [recorte("sorriso", 190, 250, 700, 920), apoio()] },
-        { chamada: "Passo 1", titulo: "Ideia sem *registro* some", sub: "Anote na hora. Escolha depois.", layout: "base", gigante: palavra("IDEIA", 31), camadas: [recorte("camera", 180, 300, 720, 800), apoio()] },
+        { titulo: "Não é sobre postar. É sobre *decidir*.", layout: "base", gigante: palavra("CONTEÚDO"), camadas: [pessoa("sorriso", 190, 250, 700, 920), apoio()] },
+        { chamada: "Passo 1", titulo: "Ideia sem *registro* some", sub: "Anote na hora. Escolha depois.", layout: "base", gigante: palavra("IDEIA", 31), camadas: [pessoa("camera", 180, 300, 720, 800), apoio()] },
         { chamada: "02", titulo: "Um tema, três *ângulos*", sub: "Dúvida, bastidor e exemplo.", layout: "numero", camadas: [social("notificacao", 96, 190, 620, 112, "@cliente salvou o seu post\nagora"), social("notificacao", 364, 320, 620, 112, "@cliente compartilhou\nhá 2 min", { atras: false }), social("balao", 96, 450, 500, 106, "Mensagem\nAdorei essa dica!", { cor: "#25a35a" })] },
-        { chamada: "Passo 3", titulo: "Mostre quem *faz*", sub: "Gente confia em gente.", layout: "base", gigante: palavra("BASTIDOR"), camadas: [recorte("notebook", 220, 260, 660, 880), apoio()] },
+        { chamada: "Passo 3", titulo: "Mostre quem *faz*", sub: "Gente confia em gente.", layout: "base", gigante: palavra("BASTIDOR"), camadas: [pessoa("notebook", 220, 260, 660, 880), apoio()] },
         { titulo: "Quem não *aparece*, não é lembrado.", layout: "citacao", italico: false, ...inverso },
-        { chamada: "Passo 4", titulo: "Repita o que *funcionou*", sub: "Formato bom merece segunda vez.", layout: "base", gigante: palavra("ROTINA"), camadas: [recorte("oculos", 140, 300, 800, 820), apoio(), social("nota", 730, 640, 240, 180, "Postar\nsem plano", { cor: "#f6e58d", giro: 6 })] },
+        { chamada: "Passo 4", titulo: "Repita o que *funcionou*", sub: "Formato bom merece segunda vez.", layout: "base", gigante: palavra("ROTINA"), camadas: [pessoa("oculos", 140, 300, 800, 820), apoio(), social("nota", 730, 640, 240, 180, "Postar\nsem plano", { cor: "#f6e58d", giro: 6 })] },
         { titulo: "Salve e *comece* hoje", cta: "Salvar post", layout: "centro", gigante: { texto: "AGORA", contorno: true, fonte: "condensada", y: 28 } },
       ],
       { corFundo: p.claro, corTexto: p.escuro, fonteTitulo: "geometrica", fonteDestaque: "display", textura: "trama", cabecalho: { mostrar: true, texto: "Conteúdo / Estratégia", estilo: "tres" } },

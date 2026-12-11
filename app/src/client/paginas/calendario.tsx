@@ -3,13 +3,16 @@ import { ChevronLeft, ChevronRight, Download, Plus, Sparkles } from "lucide-reac
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { type Carousel } from "wasp/entities";
-import { gerarMes, getMinhaMarca, listarCarrosseis, moverCarrossel, useQuery } from "wasp/client/operations";
+import { gerarMes, listarCarrosseis, moverCarrossel, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
+import { comporSlides } from "../../studio/compor";
 import { aplicarEstilo, ESTILOS, variarCapa } from "../../studio/estilos";
 import { baixarZipDoMes } from "../../studio/exportar";
 import { type DadosDaMarca, type Formato, type Imagens, type Slide } from "../../studio/opcoes";
 import { DIAS_DE_POSTAGEM, gerarPosts, RAMOS } from "../../studio/pautas";
 import { useImagens } from "../imagens";
+import { useMarcas } from "../marcas";
+import { ondeSaoUsadas } from "../../studio/uso";
 import { Erro, Esqueleto, MARCA_DE_EXEMPLO, Pagina, Tela, Vazio } from "../pecas";
 import { Janela } from "../ui";
 
@@ -25,9 +28,9 @@ const diaUTC = (ano: number, mes: number, dia: number) => new Date(Date.UTC(ano,
 const dataDe = (c: Carousel) => (c.date ? chave(new Date(c.date)) : null);
 const porExtenso = (iso: string, opcoes: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("pt-BR", { ...opcoes, timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 
-type Visual = { marca: DadosDaMarca; imagens: Imagens };
+type Visual = { marcaDe: (brandId: string) => DadosDaMarca; imagens: Imagens };
 
-function Post({ c, marca, imagens, compacto }: Visual & { c: Carousel; compacto?: boolean }) {
+function Post({ c, marcaDe, imagens, compacto }: Visual & { c: Carousel; compacto?: boolean }) {
   const { listeners, setNodeRef, transform, isDragging } = useDraggable({ id: c.id });
   const navegar = useNavigate();
   const slides = c.slides as unknown as Slide[];
@@ -42,7 +45,7 @@ function Post({ c, marca, imagens, compacto }: Visual & { c: Carousel; compacto?
       className={`bg-white border-borda relative flex w-full items-center gap-2 rounded-lg border p-1 text-left ${isDragging ? "shadow-suave z-20 opacity-90" : ""}`}
       aria-label={`${c.title}, ${c.status}`}
     >
-      <Tela slide={slides[0]} marca={marca} imagens={imagens} formato={c.format as Formato} indice={0} total={slides.length} largura={140} className={`h-auto flex-none rounded ${compacto ? "w-9" : "w-12"}`} />
+      <Tela slide={slides[0]} marca={marcaDe(c.brandId)} imagens={imagens} formato={c.format as Formato} indice={0} total={slides.length} largura={140} className={`h-auto flex-none rounded ${compacto ? "w-9" : "w-12"}`} />
       <span className="text-titulo line-clamp-2 min-w-0 flex-1 text-[11px] leading-tight">{c.title}</span>
       <span aria-hidden="true" className={`absolute top-1 right-1 size-2 rounded-full ${BOLINHA[c.status]}`} />
     </button>
@@ -60,8 +63,9 @@ function Alvo({ id, className, children, rotulo }: { id: string; className: stri
 
 export function CalendarioPage() {
   const lista = useQuery(listarCarrosseis);
-  const marca = useQuery(getMinhaMarca);
-  const { imagens } = useImagens();
+  const { marcas, ativa, marcaDe, ...marca } = useMarcas();
+  const [soDaMarca, setSoDaMarca] = useState("");
+  const imagens = useImagens([...ondeSaoUsadas(lista.data ?? [], marcas).keys()]);
   const hoje = new Date();
   const hojeIso = chave(diaUTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()));
   const [mes, setMes] = useState({ ano: hoje.getFullYear(), mes: hoje.getMonth() });
@@ -77,12 +81,12 @@ export function CalendarioPage() {
   if (lista.isLoading || marca.isLoading) return <Esqueleto />;
   if (lista.error) return <Erro />;
 
-  const visual: Visual = { marca: marca.data ?? MARCA_DE_EXEMPLO, imagens };
+  const visual: Visual = { marcaDe, imagens };
   const inicio = diaUTC(mes.ano, mes.mes, 1);
   const totalDeDias = diaUTC(mes.ano, mes.mes + 1, 0).getUTCDate();
   const dias = Array.from({ length: totalDeDias }, (_, i) => chave(diaUTC(mes.ano, mes.mes, i + 1)));
   const brancos = inicio.getUTCDay();
-  const todos = lista.data ?? [];
+  const todos = (lista.data ?? []).filter((c) => !soDaMarca || c.brandId === soDaMarca);
   const doDia = (dia: string) => todos.filter((c) => dataDe(c) === dia);
   const semData = todos.filter((c) => !c.date);
   const doMes = dias.flatMap(doDia);
@@ -101,7 +105,7 @@ export function CalendarioPage() {
     moverCarrossel({ id: post.id, date }).catch(() => setErro("Não foi possível mover o post."));
   };
 
-  const vagas = dias.filter((d) => d >= hojeIso && !doDia(d).length && DIAS_DE_POSTAGEM[porSemana].includes(new Date(`${d}T00:00:00Z`).getUTCDay()));
+  const vagas = dias.filter((d) => d >= hojeIso && !(lista.data ?? []).some((c) => c.brandId === ativa?.id && dataDe(c) === d) && DIAS_DE_POSTAGEM[porSemana].includes(new Date(`${d}T00:00:00Z`).getUTCDay()));
 
   async function gerar() {
     setErro("");
@@ -109,7 +113,8 @@ export function CalendarioPage() {
     try {
       const escolhido = VISUAIS.find((v) => v.id === visualEscolhido);
       const posts = gerarPosts(ramo, vagas).map((p, i) => (escolhido ? { ...p, slides: variarCapa(aplicarEstilo(p.slides, escolhido.estilo, escolhido.paleta), p.title, i) } : p));
-      await gerarMes({ brandId: marca.data!.id, posts });
+      for (const post of posts) post.slides = await comporSlides(post.slides, "retrato", ativa!);
+      await gerarMes({ brandId: ativa!.id, posts });
       setGerando(false);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível gerar o mês.");
@@ -121,8 +126,8 @@ export function CalendarioPage() {
     setErro("");
     try {
       await baixarZipDoMes(
-        doMes.map((c) => ({ data: dataDe(c)!, nome: c.title, formato: c.format as Formato, legenda: c.caption, slides: c.slides as unknown as Slide[] })),
-        { ...visual, nome: nomeDoMes },
+        doMes.map((c) => ({ marca: marcaDe(c.brandId), data: dataDe(c)!, nome: c.title, formato: c.format as Formato, legenda: c.caption, slides: c.slides as unknown as Slide[] })),
+        { marca: ativa ?? MARCA_DE_EXEMPLO, imagens, nome: nomeDoMes },
         (feito, total) => setProgresso(`Gerando ${feito} de ${total}…`),
       );
     } catch {
@@ -137,6 +142,12 @@ export function CalendarioPage() {
       resumo={`${doMes.length} ${doMes.length === 1 ? "post" : "posts"} no mês. Arraste para mudar o dia.`}
       acoes={
         <div className="flex flex-wrap gap-2">
+          {marcas.length > 1 && (
+            <select className="campo w-auto" aria-label="Mostrar a marca" value={soDaMarca} onChange={(e) => setSoDaMarca(e.target.value)}>
+              <option value="">Todas as marcas</option>
+              {marcas.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          )}
           <button type="button" className="btn btn-secundaria btn-icone" aria-label="Mês anterior" onClick={() => andar(-1)}><ChevronLeft size={16} aria-hidden="true" /></button>
           <button type="button" className="btn btn-secundaria btn-icone" aria-label="Próximo mês" onClick={() => andar(1)}><ChevronRight size={16} aria-hidden="true" /></button>
           <button type="button" className="btn btn-secundaria" disabled={!doMes.length || !!progresso} onClick={baixar}>
@@ -200,10 +211,11 @@ export function CalendarioPage() {
       </p>
 
       <Janela aberta={gerando} aoMudar={setGerando} titulo="Gerar mês" descricao={`Preenche os dias livres de ${nomeDoMes}, de hoje em diante, com pautas do seu ramo. Nada do que já existe é alterado.`}>
-        {!marca.data ? (
+        {!ativa ? (
           <div className="mt-4"><Vazio titulo="Falta a sua marca" texto="Os posts saem com o seu nome e as suas cores."><Link to={routes.MarcaRoute.to} className="btn btn-primaria">Configurar marca</Link></Vazio></div>
         ) : (
           <div className="mt-4 space-y-4">
+            {marcas.length > 1 && <p className="text-titulo text-sm">Os posts serão da marca <strong>{ativa.name}</strong>. Para outra, troque a marca ativa em Minha marca.</p>}
             <label className="block">
               <span className="rotulo">Ramo</span>
               <select className="campo" value={ramo} onChange={(e) => { setRamo(e.target.value); setVisualEscolhido(visualDoRamo(e.target.value)); }}>

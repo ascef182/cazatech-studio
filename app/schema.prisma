@@ -52,6 +52,8 @@ model Carousel {
   date      DateTime? @db.Date
   caption   String    @default("")
   slides    Json
+  // Andamento de uma criação com IA (src/studio/ia/geracao.ts). Vazio nos demais.
+  geracao   Json?
 
   @@index([userId, date])
 }
@@ -64,6 +66,7 @@ model Image {
   kind      String
   mime      String
   data      Bytes
+  tamanho   Int?
 
   @@index([userId])
 }

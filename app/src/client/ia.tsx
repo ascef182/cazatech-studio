@@ -3,11 +3,11 @@ import { Sparkles } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { api, handleApiError } from "wasp/client/api";
-import { apagarChaveIa, criarCarrossel, getIa, salvarChaveIa, useQuery } from "wasp/client/operations";
+import { apagarChaveIa, getIa, salvarChaveIa, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
 import { aplicarEstilo, ESTILOS, type Estilo } from "../studio/estilos";
 import { ELEMENTOS, type Elemento } from "../studio/elementos";
-import { type CarrosselDaIA } from "../studio/ia/carrossel";
+import { type Roteiro } from "../studio/ia/geracao";
 import { PROVEDORES, SOBRE_O_PROVEDOR, type Provedor } from "../studio/ia/opcoes";
 import { PROMPTS } from "../studio/ia/prompts";
 import { type Camada, type Formato, type Slide } from "../studio/opcoes";
@@ -15,12 +15,12 @@ import { enviarImagem } from "./imagens";
 import { removerFundo } from "./recorte";
 import { Chave } from "./ui";
 
-const motivo = (x: unknown) =>
+export const motivo = (x: unknown) =>
   x instanceof Error && x.name === "TimeoutError" ? "A IA demorou demais para responder. Tente de novo." : x instanceof Error ? x.message : "Algo deu errado. Tente de novo.";
 
-// As ações do Wasp desistem em 10 segundos; gerar com IA demora mais, então estas duas
+// As ações do Wasp desistem em 10 segundos; gerar com IA demora mais, então estas
 // são chamadas direto, com prazo um pouco maior que o do servidor.
-async function gerar<T>(acao: "gerar-carrossel-ia" | "gerar-imagem-ia", dados: object, segundos: number): Promise<T> {
+async function gerar<T>(acao: "iniciar-geracao" | "gerar-imagem-do-slide" | "gerar-imagem-ia", dados: object, segundos: number): Promise<T> {
   try {
     const resposta = await api.post(`operations/${acao}`, { json: { json: dados }, timeout: segundos * 1000, retry: 0 }).json<{ json: T }>();
     return resposta.json;
@@ -29,13 +29,19 @@ async function gerar<T>(acao: "gerar-carrossel-ia" | "gerar-imagem-ia", dados: o
   }
 }
 
-/** Pede uma imagem ao servidor e devolve como arquivo, igual a uma foto enviada. */
-async function fotoDaIa(descricao: string, formato: Formato, recorte: boolean): Promise<File> {
-  const { dataUrl } = await gerar<{ dataUrl: string }>("gerar-imagem-ia", { descricao, formato, recorte }, 200);
+function emArquivo(dataUrl: string): File {
   const [cabecalho, base64] = dataUrl.split(",");
   const tipo = cabecalho.slice("data:".length, -";base64".length);
   return new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], "ia", { type: tipo });
 }
+
+/** Pede uma imagem ao servidor e devolve como arquivo, igual a uma foto enviada. */
+const fotoDaIa = async (descricao: string, formato: Formato, recorte: boolean) =>
+  emArquivo((await gerar<{ dataUrl: string }>("gerar-imagem-ia", { descricao, formato, recorte }, 200)).dataUrl);
+
+/** A imagem de um slide da geração: o servidor guarda antes de responder e não cobra duas vezes. */
+export const fotoDoSlide = async (id: string, chave: string, recorte: boolean) =>
+  emArquivo((await gerar<{ dataUrl: string }>("gerar-imagem-do-slide", { id, chave, recorte }, 200)).dataUrl);
 
 // O texto das peças do modelo (balão, bilhete…) passa a falar do assunto.
 function escrever(peca: string, atual: string, destaque: string, marca: string): string {
@@ -48,52 +54,50 @@ function escrever(peca: string, atual: string, destaque: string, marca: string):
 }
 
 // Os textos e a escolha dos objetos vêm da IA; o desenho vem do estilo.
-function vestir(da: CarrosselDaIA["slides"], estilo: Estilo, marca: string): Slide[] {
-  const slides = da.map(({ chamada, titulo, sub, cta }): Slide => ({ chamada, titulo, sub, cta, fundo: "liso", layout: "base" }));
-  return aplicarEstilo(slides, estilo).map((s, i) => {
+export function vestir(textos: Slide[], da: Roteiro[], estilo: Estilo, marca: string): Slide[] {
+  return aplicarEstilo(textos, estilo).map((s, i) => {
     let trocou = false;
     let escrito = false;
+    const { objeto = "", destaque = "" } = da[i] ?? {};
     return {
       ...s,
       camadas: s.camadas?.map((c) => {
         if (c.tipo === "peca") {
           // Com várias peças no mesmo slide, só a primeira recebe a frase, para não repetir.
-          const texto = escrever(c.peca, c.texto, c.peca === "barra" || !escrito ? da[i].destaque : "", marca).slice(0, 160);
+          const texto = escrever(c.peca, c.texto, c.peca === "barra" || !escrito ? destaque : "", marca).slice(0, 160);
           if (c.peca !== "barra" && texto !== c.texto) escrito = true;
           return { ...c, texto };
         }
         // O primeiro objeto 3D do slide é o assunto; os outros são enfeite do estilo.
-        if (c.tipo !== "elemento" || trocou || !Object.hasOwn(ELEMENTOS, da[i].objeto)) return c;
+        if (c.tipo !== "elemento" || trocou || !Object.hasOwn(ELEMENTOS, objeto)) return c;
         trocou = true;
-        return { ...c, elemento: da[i].objeto as Elemento };
+        return { ...c, elemento: objeto as Elemento };
       }),
     };
   });
 }
 
-// Uma imagem nova em cada slide: na moldura de foto, no lugar do objeto 3D ou, sem os dois, ao fundo.
-async function ilustrar(slide: Slide, descricao: string): Promise<void> {
+// Uma imagem nova no slide: na moldura de foto, no lugar do objeto 3D ou, sem os dois, ao fundo.
+export async function ilustrar(slide: Slide, pedir: (recorte: boolean) => Promise<File>): Promise<Slide> {
   const camadas = slide.camadas ?? [];
   const alvo = slide.fundo === "imagem" ? undefined : (camadas.find((c) => c.tipo === "foto") ?? camadas.find((c) => c.tipo === "elemento"));
   if (!alvo) {
-    const fundo = await fotoDaIa(`${descricao}, com área livre para texto`, "retrato", false);
-    const { id } = await enviarImagem(fundo, "fundo");
-    Object.assign(slide, { fundo: "imagem", imagem: id, veu: Math.max(slide.veu ?? 0, 60), corFundo: undefined, corTexto: undefined });
-    return;
+    const { id } = await enviarImagem(await pedir(false), "fundo");
+    return { ...slide, fundo: "imagem", imagem: id, veu: Math.max(slide.veu ?? 0, 60), corFundo: undefined, corTexto: undefined };
   }
   let recorte = alvo.tipo === "elemento" || !!alvo.recorte;
-  let arquivo = await fotoDaIa(descricao, "retrato", recorte);
+  let arquivo = await pedir(recorte);
   if (recorte) arquivo = await removerFundo(arquivo).catch(() => ((recorte = false), arquivo));
   const { id: imagem } = await enviarImagem(arquivo, "foto");
-  const { id, x, y, w, h, giro, opacidade, sombra, atras } = alvo;
+  const { id, x, y, w, h, giro, opacidade, sombra, atras, textoSobre } = alvo;
   const foto: Camada =
     alvo.tipo === "foto"
       ? { ...alvo, imagem, recorte, zoom: undefined, foco: undefined }
-      : { id, x, y, w, h, giro, opacidade, sombra, atras, tipo: "foto", imagem, recorte, raio: recorte ? 0 : 36 };
-  slide.camadas = camadas.map((c) => (c === alvo ? foto : c));
+      : { id, x, y, w, h, giro, opacidade, sombra, atras, textoSobre, tipo: "foto", imagem, recorte, raio: recorte ? 0 : 36 };
+  return { ...slide, camadas: camadas.map((c) => (c === alvo ? foto : c)) };
 }
 
-export function CriarComIa({ brandId, marca }: { brandId?: string; marca?: string }) {
+export function CriarComIa({ brandId }: { brandId?: string }) {
   const chave = useQuery(getIa);
   const navegar = useNavigate();
   const [tema, setTema] = useState("");
@@ -101,7 +105,7 @@ export function CriarComIa({ brandId, marca }: { brandId?: string; marca?: strin
   const [comFotos, setComFotos] = useState(true);
   const [andamento, setAndamento] = useState("");
   const [aviso, setAviso] = useState("");
-  const [pronto, setPronto] = useState("");
+  const pedido = useRef({ assinatura: "", id: "" });
   const [nicho, setNicho] = useState(PROMPTS[0].nicho);
   const campo = useRef<HTMLTextAreaElement>(null);
 
@@ -130,38 +134,20 @@ export function CriarComIa({ brandId, marca }: { brandId?: string; marca?: strin
     evento.preventDefault();
     if (!brandId) return navegar(routes.MarcaRoute.to);
     setAviso("");
-    setPronto("");
     const falta = /\[[^\]]*\]/.exec(tema);
     if (falta) {
       campo.current?.focus();
       campo.current?.setSelectionRange(falta.index, falta.index + falta[0].length);
       return setAviso(`Complete o trecho ${falta[0]} antes de criar.`);
     }
+    setAndamento("Escrevendo (até 2 minutos)…");
     try {
       const estilo = ESTILOS.find((e) => e.nome === nomeDoEstilo)!;
-      setAndamento("Escrevendo (até 2 minutos)…");
-      const resposta = await gerar<CarrosselDaIA>("gerar-carrossel-ia", { tema, quantos: Math.min(10, estilo.montar().length) }, 130);
-      const slides = vestir(resposta.slides, estilo, marca ?? "Sua marca");
-      let falha = "";
-      if (comFotos) {
-        let seguidas = 0;
-        for (const [i, slide] of slides.entries()) {
-          setAndamento(`Criando a imagem ${i + 1} de ${slides.length}…`);
-          try {
-            await ilustrar(slide, resposta.slides[i].foto || resposta.slides[i].titulo);
-            seguidas = 0;
-          } catch (x) {
-            falha = motivo(x);
-            // Duas falhas seguidas costumam ser falta de créditos ou de acesso: não insiste.
-            if (++seguidas === 2) break;
-          }
-        }
-      }
-      setAndamento("Montando o carrossel…");
-      const novo = await criarCarrossel({ brandId, title: resposta.nome || "Carrossel com IA", format: "retrato", status: "rascunho", date: null, caption: resposta.legenda, slides });
-      if (!falha) return navegar(routes.EditorRoute.build({ params: { id: novo.id } }));
-      setAviso(`Os textos ficaram prontos, mas nem todas as imagens saíram: ${falha}`);
-      setPronto(novo.id);
+      // O mesmo número vale para novas tentativas deste pedido: o servidor não escreve duas vezes.
+      const assinatura = JSON.stringify([brandId, tema, nomeDoEstilo, comFotos]);
+      if (pedido.current.assinatura !== assinatura) pedido.current = { assinatura, id: crypto.randomUUID() };
+      const { id } = await gerar<{ id: string }>("iniciar-geracao", { pedidoId: pedido.current.id, brandId, tema, visual: nomeDoEstilo, quantos: Math.min(10, estilo.montar().length), comFotos }, 130);
+      return navegar(routes.EditorRoute.build({ params: { id } }), { state: { gerar: true } });
     } catch (x) {
       setAviso(motivo(x));
     }
@@ -199,7 +185,6 @@ export function CriarComIa({ brandId, marca }: { brandId?: string; marca?: strin
         Usa a sua chave do {SOBRE_O_PROVEDOR[chave.data.provedor].nome}: o tema, o nome, o ramo e o tom da marca são enviados a ele, e o uso pode ser cobrado. Revise tudo antes de publicar.
       </p>
       {aviso && <p className="text-erro text-sm" role="alert">{aviso}</p>}
-      {pronto && <Link to={routes.EditorRoute.to} params={{ id: pronto }} className="btn btn-secundaria">Abrir o carrossel</Link>}
     </form>
   );
 }
