@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, ChevronDown, Copy, Download, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
 import { ContextMenu } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaDoReact } from "react";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { type Carousel } from "wasp/entities";
 import { atualizarCarrossel, listarImagens, obterCarrossel, useQuery } from "wasp/client/operations";
 import { Link, routes } from "wasp/client/router";
@@ -29,6 +29,7 @@ export function EditorPage() {
   // Sempre a versão do servidor: abrir com cópia antiga em memória gravaria por cima.
   const carrossel = useQuery(obterCarrossel, { id }, { refetchOnMount: "always" });
   const marcas = useMarcas();
+  const chegada = useLocation().state as { gerar?: boolean } | null;
   // O editor é escuro; o resto do app, claro.
   useEffect(() => {
     document.documentElement.dataset.tema = "escuro";
@@ -41,6 +42,10 @@ export function EditorPage() {
         <Link to={routes.CarrosseisRoute.to} className="btn btn-primaria">Ver meus carrosséis</Link>
       </Vazio>
     );
+  }
+  // Texto ainda não aprovado: o lugar dele é a revisão do roteiro.
+  if ((carrossel.data.geracao as { estado?: string } | null)?.estado === "roteiro" && !chegada?.gerar) {
+    return <Navigate to={routes.RoteiroRoute.build({ params: { id } })} replace />;
   }
   return <Editor key={carrossel.data.id} inicial={carrossel.data} />;
 }

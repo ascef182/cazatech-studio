@@ -91,7 +91,7 @@ function Cartao({ carrossel: c, marca, imagens }: { carrossel: Carousel; marca: 
       <article className="group min-w-0" data-carrossel={c.title}>
         <Link to={routes.EditorRoute.to} params={{ id: c.id }} className="bg-superficie relative flex aspect-[4/5] items-center overflow-hidden rounded-lg" aria-label={`Abrir ${c.title}`}>
           <Tela slide={slides[0]} marca={marca} formato={formato} indice={0} total={slides.length} imagens={imagens} largura={440} className="h-auto max-h-full w-full object-contain transition-transform group-hover:scale-[1.03]" />
-          {incompleta && <span className="etiqueta etiqueta-rascunho absolute top-2 left-2 shadow-md">Geração incompleta</span>}
+          {incompleta && <span className="etiqueta etiqueta-rascunho absolute top-2 left-2 shadow-md">{geracao === "roteiro" ? "Roteiro para revisar" : "Geração incompleta"}</span>}
         </Link>
         <div className="mt-2 flex items-center gap-1">
           {renomeando ? (

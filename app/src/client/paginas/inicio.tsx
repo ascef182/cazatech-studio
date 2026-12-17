@@ -148,7 +148,7 @@ export function InicioPage() {
         <Palco marca={ativa ?? null} marcas={marcas} imagens={imagens} />
         {!!incompletas.length && (
           <Aviso tipo="alerta" acao={<Link to={routes.EditorRoute.to} params={{ id: incompletas[0].id }} className="btn btn-secundaria">Continuar</Link>}>
-            {incompletas.length === 1 ? "1 geração incompleta" : `${incompletas.length} gerações incompletas`}: {incompletas[0].title}
+            {incompletas.length === 1 ? "1 carrossel com IA por terminar" : `${incompletas.length} carrosséis com IA por terminar`}: {incompletas[0].title}
           </Aviso>
         )}
         {!!atrasados.length && (
@@ -187,7 +187,7 @@ export function InicioPage() {
                   </span>
                   <span className="text-titulo mt-2 block truncate text-sm font-semibold">{c.title}</span>
                   <span className="block truncate text-xs">{marcaDe(c.brandId).name}, {haQuanto(c.updatedAt)}</span>
-                  {incompletas.includes(c) && <span className="text-alerta block text-xs font-semibold">Geração incompleta</span>}
+                  {incompletas.includes(c) && <span className="text-alerta block text-xs font-semibold">{(c.geracao as unknown as Geracao).estado === "roteiro" ? "Roteiro para revisar" : "Geração incompleta"}</span>}
                   <span className={`etiqueta etiqueta-${c.status} mt-1.5`}>{NOMES_DE_STATUS[c.status]}</span>
                 </Link>
               );
