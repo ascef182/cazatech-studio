@@ -28,7 +28,7 @@ export function AndamentoDaGeracao({ carrossel, marca, slides, aplicar, recarreg
       if (geracao.estado === "roteiro") {
         setAndamento("Montando o desenho…");
         const estilo = ESTILOS.find((e) => e.nome === geracao.briefing.visual) ?? ESTILOS[0];
-        const vestidos = vestir(slides(), geracao.roteiro, estilo, marca.name).map((s) => ({ ...s, chave: crypto.randomUUID() }));
+        const vestidos = vestir(slides(), geracao.roteiro, estilo, marca.name, geracao.briefing.paleta).map((s) => ({ ...s, chave: crypto.randomUUID() }));
         const prontos = await comporSlides(vestidos, "retrato", marca);
         await planejarGeracao({ id: carrossel.id, slides: prontos });
         aplicar(() => prontos);

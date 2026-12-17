@@ -4,6 +4,7 @@ import { InicioPage } from "../client/paginas/inicio" with { type: "ref" };
 import { CriarPage } from "../client/paginas/modelos" with { type: "ref" };
 import { CarrosseisPage } from "../client/paginas/carrosseis" with { type: "ref" };
 import { EditorPage } from "../client/paginas/editor" with { type: "ref" };
+import { DirecaoPage, RoteiroPage } from "../client/paginas/roteiro" with { type: "ref" };
 import { MarcaPage, MarcaAntigaPage } from "../client/paginas/marca" with { type: "ref" };
 import { ImagensPage } from "../client/paginas/imagens" with { type: "ref" };
 import { ConfiguracoesPage } from "../client/paginas/configuracoes" with { type: "ref" };
@@ -23,6 +24,8 @@ export const studioSpec: Spec = [
   route("CalendarioRoute", "/calendario", page(CalendarioPage, protegida)),
   route("CarrosseisRoute", "/carrosseis", page(CarrosseisPage, protegida)),
   route("EditorRoute", "/editor/:id", page(EditorPage, protegida)),
+  route("RoteiroRoute", "/criar/:id/roteiro", page(RoteiroPage, protegida)),
+  route("DirecaoRoute", "/criar/:id/direcao", page(DirecaoPage, protegida)),
   route("ModelosRoute", "/modelos", page(CriarPage, protegida)),
   route("MarcasRoute", "/marcas", page(MarcaPage, protegida)),
   route("MarcaRoute", "/marca", page(MarcaAntigaPage, protegida)),

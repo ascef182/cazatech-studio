@@ -1,6 +1,6 @@
 // A parte da IA no navegador. Opcional: sem chave guardada, o app funciona igual.
 import { PromptComposer } from "../components/ui/prompt-composer";
-import { Image, LayoutTemplate, Sparkles } from "lucide-react";
+import { LayoutTemplate, Sparkles } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { api, handleApiError } from "wasp/client/api";
@@ -8,6 +8,7 @@ import { apagarChaveIa, getIa, salvarChaveIa, useQuery } from "wasp/client/opera
 import { Link, routes } from "wasp/client/router";
 import { aplicarEstilo, ESTILOS, type Estilo } from "../studio/estilos";
 import { ELEMENTOS, type Elemento } from "../studio/elementos";
+import { OBJETIVOS, type Intencao } from "../studio/ia/carrossel";
 import { type Roteiro } from "../studio/ia/geracao";
 import { PROVEDORES, SOBRE_O_PROVEDOR, type Provedor } from "../studio/ia/opcoes";
 import { PROMPTS } from "../studio/ia/prompts";
@@ -54,8 +55,8 @@ function escrever(peca: string, atual: string, destaque: string, marca: string):
 }
 
 // Os textos e a escolha dos objetos vêm da IA; o desenho vem do estilo.
-export function vestir(textos: Slide[], da: Roteiro[], estilo: Estilo, marca: string): Slide[] {
-  return aplicarEstilo(textos, estilo).map((s, i) => {
+export function vestir(textos: Slide[], da: Roteiro[], estilo: Estilo, marca: string, paleta = 0): Slide[] {
+  return aplicarEstilo(textos, estilo, estilo.paletas[paleta]).map((s, i) => {
     let trocou = false;
     let escrito = false;
     const { objeto = "", destaque = "" } = da[i] ?? {};
@@ -102,7 +103,9 @@ export function CriarComIa({ brandId, temaInicial = "", visualInicial }: { brand
   const navegar = useNavigate();
   const [tema, setTema] = useState(temaInicial);
   const [nomeDoEstilo, setNomeDoEstilo] = useState(visualInicial ?? ESTILOS[0].nome);
-  const [comFotos, setComFotos] = useState(true);
+  const [quantos, setQuantos] = useState(7);
+  const [objetivo, setObjetivo] = useState<Intencao["objetivo"]>();
+  const [publico, setPublico] = useState("");
   const [andamento, setAndamento] = useState("");
   const [aviso, setAviso] = useState("");
   const pedido = useRef({ assinatura: "", id: "" });
@@ -140,14 +143,14 @@ export function CriarComIa({ brandId, temaInicial = "", visualInicial }: { brand
       campo.current?.setSelectionRange(falta.index, falta.index + falta[0].length);
       return setAviso(`Complete o trecho ${falta[0]} antes de criar.`);
     }
-    setAndamento("Escrevendo (até 2 minutos)…");
+    setAndamento("Escrevendo o roteiro (até 2 minutos)…");
     try {
-      const estilo = ESTILOS.find((e) => e.nome === nomeDoEstilo)!;
+      const dados = { brandId, tema, visual: nomeDoEstilo, quantos, comFotos: true, objetivo, publico: publico.trim() || undefined };
       // O mesmo número vale para novas tentativas deste pedido: o servidor não escreve duas vezes.
-      const assinatura = JSON.stringify([brandId, tema, nomeDoEstilo, comFotos]);
+      const assinatura = JSON.stringify(dados);
       if (pedido.current.assinatura !== assinatura) pedido.current = { assinatura, id: crypto.randomUUID() };
-      const { id } = await gerar<{ id: string }>("iniciar-geracao", { pedidoId: pedido.current.id, brandId, tema, visual: nomeDoEstilo, quantos: Math.min(10, estilo.montar().length), comFotos }, 130);
-      return navegar(routes.EditorRoute.build({ params: { id } }), { state: { gerar: true } });
+      const { id } = await gerar<{ id: string }>("iniciar-geracao", { pedidoId: pedido.current.id, ...dados }, 130);
+      return navegar(routes.RoteiroRoute.build({ params: { id } }));
     } catch (x) {
       setAviso(motivo(x));
     }
@@ -165,14 +168,23 @@ export function CriarComIa({ brandId, temaInicial = "", visualInicial }: { brand
           aoEnviar={criar}
           exemplos={["5 erros de quem está começando a gravar vídeos...", "O que saber antes de fazer uma limpeza de pele..."]}
           rotulo="Sobre o que é o carrossel?"
-          rotuloDoEnvio="Criar carrossel com IA"
+          rotuloDoEnvio="Escrever o roteiro"
           maximo={600}
           andamento={andamento || undefined}
-          chave={{ rotulo: "Uma imagem por slide", Icone: Image, ligada: comFotos, aoMudar: setComFotos }}
           menu={{ rotulo: "Visual", Icone: LayoutTemplate, opcoes: ESTILOS.map((e) => ({ valor: e.nome, nome: e.nome })), valor: nomeDoEstilo, aoMudar: setNomeDoEstilo }}
         />
         {aviso && <p className="text-erro text-center text-sm" role="alert">{aviso}</p>}
-        <p className="text-titulo text-center text-sm">{comFotos ? "A IA cria uma imagem para cada slide, e cada imagem pode ser cobrada." : "Entram as imagens de exemplo do visual, sem custo de imagem."}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <select className="campo !w-auto" aria-label="Quantos slides" value={quantos} onChange={(e) => setQuantos(Number(e.target.value))}>
+            {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n} slides</option>)}
+          </select>
+          <select className="campo !w-auto" aria-label="Objetivo" value={objetivo ?? ""} onChange={(e) => setObjetivo((e.target.value || undefined) as Intencao["objetivo"])}>
+            <option value="">Objetivo livre</option>
+            {OBJETIVOS.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+          <input className="campo !w-full sm:!w-56" aria-label="Para quem é (opcional)" placeholder="Para quem é (opcional)" maxLength={120} value={publico} onChange={(e) => setPublico(e.target.value)} />
+        </div>
+        <p className="text-titulo text-center text-sm">Você revisa o texto antes. Nenhuma imagem é pedida agora.</p>
         <fieldset className="min-w-0 space-y-2 text-center">
           <legend className="mx-auto mb-2 text-sm">Ou comece por um modelo de pedido</legend>
           <div className="segmentado max-w-full overflow-x-auto" role="group" aria-label="Nicho do pedido">
