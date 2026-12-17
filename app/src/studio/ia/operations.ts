@@ -1,13 +1,13 @@
 import { HttpError, env } from "wasp/server";
-import { type ApagarChaveIa, type CancelarGeracao, type ConcluirSlideDaGeracao, type GerarCarrosselIa, type GerarImagemDoSlide, type GerarImagemIa, type GetIa, type IniciarGeracao, type PlanejarGeracao, type SalvarChaveIa } from "wasp/server/operations";
+import { type ApagarChaveIa, type CancelarGeracao, type ConcluirSlideDaGeracao, type GerarCarrosselIa, type GerarImagemDoSlide, type GerarImagemIa, type GetIa, type IniciarGeracao, type AtualizarRoteiro, PlanejarGeracao, type SalvarChaveIa } from "wasp/server/operations";
 import type { PrismaClient } from "@prisma/client";
 import { slideSchema, id as uuid } from "../esquemas";
 import { type Slide } from "../opcoes";
 import { BRUTA } from "../operations";
-import { criarGeracao, type Geracao, planejar, registrar, reservar } from "./geracao";
+import { criarGeracao, type Geracao, planejar, registrar, revisar, reservar } from "./geracao";
 import * as z from "zod";
 import { exigirUsuario, naoEncontrado, validar } from "../dono";
-import { type CarrosselDaIA, FORMATO_DA_RESPOSTA, INSTRUCOES, pedidoDaFoto, pedidoDoCarrossel, respostaSchema } from "./carrossel";
+import { type CarrosselDaIA, FORMATO_DA_RESPOSTA, INSTRUCOES, pedidoDaFoto, OBJETIVOS, pedidoDoCarrossel, type Intencao, respostaSchema } from "./carrossel";
 import { destrancar, trancar } from "./cofre";
 import { PROPORCOES, PROVEDORES, type Provedor, SOBRE_O_PROVEDOR } from "./opcoes";
 import { conferirChave, ErroDoProvedor, pedirImagem, pedirTexto } from "./provedores";
@@ -77,13 +77,13 @@ async function chaveDe(userId: string, chaves: PrismaClient["chaveIA"]) {
 type Contexto = { entities: { Brand: PrismaClient["brand"]; ChaveIA: PrismaClient["chaveIA"] } };
 type Marca = { name: string; area: string; tone: string };
 
-async function escreverRoteiro(userId: string, tema: string, quantos: number, marca: Marca, chaves: Contexto["entities"]["ChaveIA"]): Promise<CarrosselDaIA> {
+async function escreverRoteiro(userId: string, tema: string, quantos: number, marca: Marca, chaves: Contexto["entities"]["ChaveIA"], intencao?: Intencao): Promise<CarrosselDaIA> {
   const { provedor, chave, modeloTexto } = await chaveDe(userId, chaves);
   const inicio = Date.now();
   const bruto = await pedirTexto(provedor, chave, {
     modelo: modeloTexto || SOBRE_O_PROVEDOR[provedor].texto,
     instrucoes: INSTRUCOES,
-    pedido: pedidoDoCarrossel(tema, quantos, marca),
+    pedido: pedidoDoCarrossel(tema, quantos, marca, intencao),
     formato: FORMATO_DA_RESPOSTA,
   }).catch((e) => explicar(e, provedor));
   console.log(`IA: ${provedor} escreveu em ${Math.round((Date.now() - inicio) / 1000)} s`);
@@ -102,11 +102,11 @@ export const gerarCarrosselIa: GerarCarrosselIa<z.infer<typeof carrosselSchema>,
 
 // Pedidos de texto em andamento: um duplo clique não cobra duas vezes.
 const escrevendo = new Set<string>();
-const inicioSchema = z.strictObject({ ...carrosselSchema.shape, pedidoId: uuid, brandId: uuid, visual: z.string().trim().min(1).max(60), comFotos: z.boolean() });
+const inicioSchema = z.strictObject({ ...carrosselSchema.shape, pedidoId: uuid, brandId: uuid, visual: z.string().trim().min(1).max(60), comFotos: z.boolean(), objetivo: z.enum(OBJETIVOS).optional(), publico: z.string().trim().max(120).optional() });
 
 export const iniciarGeracao: IniciarGeracao<z.infer<typeof inicioSchema>, { id: string }> = async (args, context) => {
   const userId = exigirUsuario(context);
-  const { pedidoId, brandId, tema, quantos, visual, comFotos } = validar(inicioSchema, args);
+  const { pedidoId, brandId, tema, quantos, visual, comFotos, objetivo, publico } = validar(inicioSchema, args);
   // O mesmo pedido repetido devolve o rascunho que já existe.
   const existente = await context.entities.Carousel.findUnique({ where: { id: pedidoId }, select: { userId: true } });
   if (existente) return existente.userId === userId ? { id: pedidoId } : naoEncontrado();
@@ -116,7 +116,7 @@ export const iniciarGeracao: IniciarGeracao<z.infer<typeof inicioSchema>, { id: 
   if (escrevendo.has(pedidoId)) throw new HttpError(409, "Este carrossel já está sendo escrito.");
   escrevendo.add(pedidoId);
   try {
-    const resposta = await escreverRoteiro(userId, tema, quantos, marca, context.entities.ChaveIA);
+    const resposta = await escreverRoteiro(userId, tema, quantos, marca, context.entities.ChaveIA, { objetivo, publico });
     // O rascunho nasce aqui, no servidor: fechar a aba depois deste pedido não perde o texto.
     const slides = resposta.slides.map(({ chamada, titulo, sub, cta }) => ({ chamada, titulo, sub, cta, fundo: "liso", layout: "base" }));
     const roteiro = resposta.slides.map(({ foto, objeto, destaque, titulo }) => ({ foto: foto || titulo, objeto, destaque }));
@@ -135,6 +135,28 @@ async function minhaGeracao(carrosseis: Carrosseis, id: string, userId: string) 
   if (!carrossel?.geracao) naoEncontrado();
   return { carrossel, geracao: carrossel.geracao as unknown as Geracao };
 }
+
+const revisaoSchema = z.strictObject({
+  id: uuid,
+  caption: z.string().max(2200),
+  slides: z.array(slideSchema).min(3).max(10),
+  roteiro: z.array(z.strictObject({ foto: z.string().max(300), objeto: z.string().max(40), destaque: z.string().max(40) })).min(3).max(10),
+  visual: z.string().trim().min(1).max(60).optional(),
+  comFotos: z.boolean().optional(),
+  direcao: z.string().trim().max(300).optional(),
+  paleta: z.number().int().min(0).max(9).optional(),
+});
+
+// Texto e descrição de imagem andam juntos: o roteiro é por posição.
+export const atualizarRoteiro: AtualizarRoteiro<z.infer<typeof revisaoSchema>, void> = async (args, context) => {
+  const userId = exigirUsuario(context);
+  const { id, slides, caption, ...revisao } = validar(revisaoSchema, args);
+  if (slides.length !== revisao.roteiro.length) throw new HttpError(400, "Dados inválidos.");
+  const { geracao } = await minhaGeracao(context.entities.Carousel, id, userId);
+  const nova = revisar(geracao, revisao, Date.now());
+  if (!nova) throw new HttpError(409, "Este carrossel já foi montado. Edite os textos no editor.");
+  await context.entities.Carousel.updateMany({ where: { id, userId }, data: { slides, caption, geracao: nova } });
+};
 
 const planoSchema = z.strictObject({ id: uuid, slides: z.array(slideSchema).min(1).max(12) });
 
@@ -175,7 +197,7 @@ export const gerarImagemDoSlide: GerarImagemDoSlide<z.infer<typeof doSlideSchema
     const { provedor, chave: segredoDoProvedor, modeloImagem } = await chaveDe(userId, context.entities.ChaveIA);
     const dataUrl = await pedirImagem(provedor, segredoDoProvedor, {
       modelo: modeloImagem || SOBRE_O_PROVEDOR[provedor].imagem,
-      descricao: pedidoDaFoto(geracao.roteiro[posicao]?.foto || geracao.briefing.tema, recorte),
+      descricao: pedidoDaFoto(geracao.roteiro[posicao]?.foto || geracao.briefing.tema, recorte, geracao.briefing.direcao),
       proporcao: PROPORCOES.retrato,
     }).catch((e) => explicar(e, provedor));
     // Guarda antes de responder: se a aba fechar agora, a imagem paga não se perde.

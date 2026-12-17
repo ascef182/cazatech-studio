@@ -1,6 +1,6 @@
 import { action, query, type Spec } from "@wasp.sh/spec";
 
-import { apagarChaveIa, cancelarGeracao, concluirSlideDaGeracao, gerarCarrosselIa, gerarImagemDoSlide, gerarImagemIa, getIa, iniciarGeracao, planejarGeracao, salvarChaveIa } from "./operations" with { type: "ref" };
+import { apagarChaveIa, atualizarRoteiro, cancelarGeracao, concluirSlideDaGeracao, gerarCarrosselIa, gerarImagemDoSlide, gerarImagemIa, getIa, iniciarGeracao, planejarGeracao, salvarChaveIa } from "./operations" with { type: "ref" };
 
 const chave = { entities: ["ChaveIA"] };
 
@@ -11,6 +11,7 @@ export const iaSpec: Spec = [
   action(gerarCarrosselIa, { entities: ["ChaveIA", "Brand"] }),
   action(gerarImagemIa, chave),
   action(iniciarGeracao, { entities: ["ChaveIA", "Brand", "Carousel"] }),
+  action(atualizarRoteiro, { entities: ["Carousel"] }),
   action(planejarGeracao, { entities: ["Carousel"] }),
   action(gerarImagemDoSlide, { entities: ["ChaveIA", "Carousel", "Image"] }),
   action(concluirSlideDaGeracao, { entities: ["Carousel", "Image"] }),

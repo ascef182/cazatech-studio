@@ -267,6 +267,10 @@ await teste("geração com IA: outra conta não lê, não continua e não cancel
   assert.equal((await op("gerar-imagem-do-slide", { id: carrosselA.id, chave, recorte: false }, b.sessao)).status, 404);
   assert.equal((await op("concluir-slide-da-geracao", { id: carrosselA.id, chave, slide }, b.sessao)).status, 404);
   assert.equal((await op("cancelar-geracao", { id: carrosselA.id }, b.sessao)).status, 404);
+  const revisao = { id: carrosselA.id, caption: "", slides: [slide, slide, slide], roteiro: [1, 2, 3].map(() => ({ foto: "", objeto: "", destaque: "" })) };
+  assert.equal((await op("atualizar-roteiro", revisao, b.sessao)).status, 404);
+  assert.equal((await op("atualizar-roteiro", revisao)).status, 401);
+  assert.equal((await op("atualizar-roteiro", { ...revisao, userId: "x" }, a.sessao)).status, 400);
 });
 
 await teste("IA: exige sessão, chave bem formada e não vaza nada", async () => {
