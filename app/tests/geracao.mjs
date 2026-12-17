@@ -1,7 +1,7 @@
 // Estados de uma geração com IA: o que falta, o que pode ser pedido de novo e o que nunca cobra duas vezes.
 // Uso: node tests/geracao.mjs
 import assert from "node:assert/strict";
-import { criarGeracao, pendentes, planejar, registrar, reservar, resumir } from "../src/studio/ia/geracao.ts";
+import { criarGeracao, pendentes, planejar, registrar, reservar, resumir, revisar } from "../src/studio/ia/geracao.ts";
 
 let falhas = 0;
 function teste(nome, fn) {
@@ -24,6 +24,19 @@ teste("sem fotos, o planejamento já conclui", () => {
   const g = planejar(criarGeracao({ ...briefing, comFotos: false }, roteiro, AGORA), ["a", "b", "c"], AGORA);
   assert.equal(g.estado, "concluida");
   assert.deepEqual(pendentes(g), []);
+});
+teste("revisar troca roteiro e escolhas, e acompanha o número de slides", () => {
+  const g = criarGeracao(briefing, roteiro, AGORA);
+  const menor = roteiro.slice(0, 2);
+  const nova = revisar(g, { roteiro: menor, visual: "Editorial", comFotos: false, direcao: "tons quentes", paleta: 1 }, AGORA + 5);
+  assert.deepEqual(nova.roteiro, menor);
+  assert.deepEqual(nova.briefing, { tema: "t", visual: "Editorial", quantos: 2, comFotos: false, direcao: "tons quentes", paleta: 1 });
+  assert.equal(nova.estado, "roteiro");
+  // Sem escolhas novas, ficam as anteriores.
+  assert.equal(revisar(g, { roteiro }, AGORA).briefing.visual, "Clínica");
+});
+teste("depois de começar a gerar, o roteiro não muda mais", () => {
+  assert.equal(revisar(nova(), { roteiro }, AGORA), null);
 });
 teste("reservar bloqueia um segundo pedido da mesma imagem", () => {
   const um = reservar(nova(), "a", AGORA);

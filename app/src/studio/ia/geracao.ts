@@ -1,7 +1,7 @@
 // O andamento de um carrossel feito com IA, guardado junto do rascunho. Só dados e regras:
 // servidor e navegador usam o mesmo, e dá para testar sem os dois.
 
-export type Briefing = { tema: string; visual: string; quantos: number; comFotos: boolean };
+export type Briefing = { tema: string; visual: string; quantos: number; comFotos: boolean; direcao?: string; paleta?: number };
 export type Roteiro = { foto: string; objeto: string; destaque: string };
 // pendente → gerando (pedido ao provedor) → gerada (imagem guardada) → feita (já está no slide).
 export type Item = { chave: string; estado: "pendente" | "gerando" | "gerada" | "feita" | "falhou"; tentativas: number; desde?: number; imagem?: string; erro?: string };
@@ -19,6 +19,14 @@ const ESPERA_MAXIMA = 4 * 60_000;
 export const MAXIMO_DE_TENTATIVAS = 5;
 
 export const criarGeracao = (briefing: Briefing, roteiro: Roteiro[], agora: number): Geracao => ({ estado: "roteiro", inicio: agora, atualizacao: agora, briefing, roteiro, itens: [] });
+
+type Revisao = { roteiro: Roteiro[] } & Partial<Pick<Briefing, "visual" | "comFotos" | "direcao" | "paleta">>;
+
+/** Mudanças da revisão. Depois que a geração começa, devolve null: o roteiro não muda mais. */
+export function revisar(g: Geracao, { roteiro, ...escolhas }: Revisao, agora: number): Geracao | null {
+  if (g.estado !== "roteiro") return null;
+  return { ...g, roteiro, briefing: { ...g.briefing, ...escolhas, quantos: roteiro.length }, atualizacao: agora };
+}
 
 function comEstado(g: Geracao, agora: number): Geracao {
   const estado = g.estado === "cancelada" ? g.estado : g.itens.every((i) => i.estado === "feita") ? "concluida" : g.itens.some((i) => i.estado === "falhou") ? "parcial" : "gerando";

@@ -34,8 +34,11 @@ Regras:
 - "legenda" é o texto da publicação, com até 600 caracteres e poucas hashtags.
 - Não invente números, preços, depoimentos nem promessas de resultado. Em saúde, direito e finanças, informe sem prometer.`;
 
-export const pedidoDoCarrossel = (tema: string, quantos: number, marca: { name: string; area: string; tone: string }) =>
-  [`Faça um carrossel com exatamente ${quantos} slides.`, `Tema: ${tema}`, `Marca: ${marca.name}`, marca.area && `Ramo: ${marca.area}`, marca.tone && `Tom de voz: ${marca.tone}`]
+export const OBJETIVOS = ["Ensinar", "Vender", "Engajar", "Apresentar"] as const;
+export type Intencao = { objetivo?: (typeof OBJETIVOS)[number]; publico?: string };
+
+export const pedidoDoCarrossel = (tema: string, quantos: number, marca: { name: string; area: string; tone: string }, { objetivo, publico }: Intencao = {}) =>
+  [`Faça um carrossel com exatamente ${quantos} slides.`, `Tema: ${tema}`, objetivo && `Objetivo: ${objetivo.toLowerCase()}`, publico && `Público: ${publico}`, `Marca: ${marca.name}`, marca.area && `Ramo: ${marca.area}`, marca.tone && `Tom de voz: ${marca.tone}`]
     .filter(Boolean)
     .join("\n");
 
@@ -48,6 +51,7 @@ export const respostaSchema = z.object({
 });
 export type CarrosselDaIA = z.infer<typeof respostaSchema>;
 
-export const pedidoDaFoto = (descricao: string, recorte: boolean) =>
-  `${descricao}. Fotografia realista, luz natural, sem nenhum texto, logotipo ou marca d'água.` +
+// `direcao` é a proposta de arte que vale para todas as imagens do carrossel.
+export const pedidoDaFoto = (descricao: string, recorte: boolean, direcao = "") =>
+  `${descricao}.${direcao ? ` Direção de arte: ${direcao}.` : ""} Fotografia realista, luz natural, sem nenhum texto, logotipo ou marca d'água.` +
   (recorte ? " Um único assunto, inteiro e centralizado, sobre fundo liso e claro, para ser recortado." : "");
